@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f6f2">
+    <title>Daftar — KantinSkuy</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/kantin/app.css">
+    <link rel="stylesheet" href="/static/kantin/auth.css">
+  </head>
+  <body class="auth-page">
+    <header class="auth-topbar">
+      <a class="brand" href="/" aria-label="KantinSkuy">
+        <span class="brand-mark">K<span>.</span></span>
+        <span class="brand-name">kantin<span>skuy</span></span>
+      </a>
+      <span class="auth-top-note">Kantin kampus, lebih praktis</span>
+    </header>
+    <main class="auth-layout">
+      <section class="auth-story">
+        <span class="story-kicker">GABUNG DENGAN KANTINSKUY</span>
+        <h1>Pesan makanan<br>jadi lebih mudah.</h1>
+        <p>Buat akun sebagai mahasiswa atau dosen untuk mulai menggunakan layanan kantin kampus.</p>
+        <div class="story-food" aria-hidden="true">🍱</div>
+        <div class="story-points">
+          <span><b>✓</b> Pilihan kios kampus</span>
+          <span><b>✓</b> Pesan dan ambil sesuai jadwal</span>
+        </div>
+      </section>
+      <section class="auth-card" aria-labelledby="register-title">
+        <div class="auth-card-heading">
+          <span class="auth-icon">＋</span>
+          <p class="eyebrow">BUAT AKUN BARU</p>
+          <h2 id="register-title">Daftar KantinSkuy</h2>
+          <p>Pilih jenis akun konsumen yang sesuai.</p>
+        </div>
+        {% if error %}<div class="form-errors" role="alert">{{ error }}</div>{% endif %}
+        <form method="post" action="/register" class="login-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <div class="login-field">
+            <label for="name">Nama lengkap</label>
+            <input id="name" name="name" type="text" maxlength="100" autocomplete="name" value="{{ form_data.name }}" placeholder="Masukkan nama lengkap" required>
+          </div>
+          <div class="login-field">
+            <label for="identity">Email atau NIM</label>
+            <input id="identity" name="identity" type="text" maxlength="120" autocomplete="username" value="{{ form_data.identity }}" placeholder="nama@kampus.ac.id atau NIM" required>
+          </div>
+          <div class="login-field">
+            <label for="role">Daftar sebagai</label>
+            <select id="role" name="role" required>
+              <option value="mahasiswa" {% if form_data.role == "mahasiswa" %}selected{% endif %}>Mahasiswa</option>
+              <option value="dosen" {% if form_data.role == "dosen" %}selected{% endif %}>Dosen</option>
+            </select>
+          </div>
+          <div class="login-field">
+            <label for="password">Kata sandi (minimal 10 karakter)</label>
+            <input id="password" name="password" type="password" minlength="10" maxlength="128" autocomplete="new-password" placeholder="Buat kata sandi" required>
+          </div>
+          <div class="login-field">
+            <label for="password_confirm">Ulangi kata sandi</label>
+            <input id="password_confirm" name="password_confirm" type="password" minlength="10" maxlength="128" autocomplete="new-password" placeholder="Ulangi kata sandi" required>
+          </div>
+          <button class="login-submit" type="submit">Buat akun <span>→</span></button>
+        </form>
+        <p class="auth-footer">Sudah punya akun? <a href="/login">Masuk di sini</a>.</p>
+      </section>
+    </main>
+    <footer class="auth-bottom">© KantinSkuy · Layanan kantin kampus</footer>
+    <script src="/static/kantin/password-toggle.js" defer></script>
+  </body>
+</html>

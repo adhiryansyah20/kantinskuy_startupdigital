@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f6f2">
+    <title>Masuk — KantinSkuy</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='kantin/app.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='kantin/auth.css') }}">
+  </head>
+  <body class="auth-page">
+    <header class="auth-topbar">
+      <a class="brand" href="/" aria-label="KantinSkuy">
+        <span class="brand-mark">K<span>.</span></span>
+        <span class="brand-name">kantin<span>skuy</span></span>
+      </a>
+      <span class="auth-top-note">Kantin kampus, lebih praktis</span>
+    </header>
+    <main class="auth-layout">
+      <section class="auth-story">
+        <span class="story-kicker">KANTIN KAMPUS DALAM GENGGAMAN</span>
+        <h1>Istirahat enak,<br>tanpa antre panjang.</h1>
+        <p>Pesan menu favoritmu lebih dulu, lalu ambil saat waktunya tiba.</p>
+        <div class="story-food" aria-hidden="true">🍱</div>
+        <div class="story-points">
+          <span><b>✓</b> Pilihan kios kampus</span>
+          <span><b>✓</b> Pesan dan ambil sesuai jadwal</span>
+        </div>
+      </section>
+      <section class="auth-card" aria-labelledby="login-title">
+        <div class="auth-card-heading">
+          <span class="auth-icon">↗</span>
+          <p class="eyebrow">SELAMAT DATANG KEMBALI</p>
+          <h2 id="login-title">Masuk ke akunmu</h2>
+          <p>Gunakan email atau NIM yang terdaftar.</p>
+        </div>
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% for category, message in messages %}
+            <div class="form-errors" role="alert">{{ message }}</div>
+          {% endfor %}
+        {% endwith %}
+        <form method="post" class="login-form">
+          {{ form.hidden_tag() }}
+          <div class="login-field">
+            {{ form.identity.label }}
+            {{ form.identity() }}
+            {% for error in form.identity.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
+          </div>
+          <div class="login-field">
+            {{ form.password.label }}
+            {{ form.password() }}
+            {% for error in form.password.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
+          </div>
+          <button class="login-submit" type="submit">Masuk <span>→</span></button>
+        </form>
+        <div class="login-hint">
+          <span class="hint-lock">♙</span>
+          <p>Dashboard terbuka sesuai role akun: mahasiswa, dosen, penjual, atau admin.</p>
+        </div>
+        <p class="auth-footer">Belum punya akses? Hubungi administrator kampus.</p>
+      </section>
+    </main>
+    <footer class="auth-bottom">© KantinSkuy · Layanan kantin kampus</footer>
+    <script src="{{ url_for('static', filename='kantin/password-toggle.js') }}" defer></script>
+  </body>
+</html>

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f6f2">
+    <title>KantinSkuy — Kantin kampus, lebih praktis</title>
+    <script id="dashboard-context" type="application/json">{{ dashboard_context|tojson }}</script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='kantin/app.css', v='logout-dialog-4') }}">
+    <script src="{{ url_for('static', filename='kantin/app.js') }}" defer></script>
+  </head>
+  <body>
+    <div class="app-frame">
+      <header class="topbar">
+        <a class="brand" href="/" aria-label="KantinSkuy beranda">
+          <span class="brand-mark">K<span>.</span></span>
+          <span class="brand-name">kantin<span>skuy</span></span>
+        </a>
+        <div class="header-account">
+          <div class="account-button" aria-label="Akun pengguna">
+            <span class="avatar">{{ current_user.name[:1]|upper }}</span>
+            <span class="account-copy"><strong>{{ current_user.name }}</strong><small>{{ dashboard_context.role_label }}</small></span>
+          </div>
+          <form action="{{ url_for('auth.logout') }}" method="post" class="logout-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="logout-button" type="submit">Keluar</button>
+          </form>
+        </div>
+      </header>
+
+      <div class="app-layout">
+        <aside class="sidebar" id="sidebar" aria-label="Navigasi utama"></aside>
+        <main class="main-content" id="app-content" tabindex="-1">
+          <div class="loading-state">
+            <span class="loading-mark">K.</span>
+            <p>Menyiapkan KantinSkuy...</p>
+          </div>
+        </main>
+      </div>
+    </div>
+    <nav class="mobile-nav" id="mobile-nav" aria-label="Navigasi mobile"></nav>
+    <div class="toast-region" id="toast-region" aria-live="polite"></div>
+    <div class="modal-root" id="modal-root"></div>
+    <script src="{{ url_for('static', filename='kantin/logout-confirm.js') }}" defer></script>
+  </body>
+</html>

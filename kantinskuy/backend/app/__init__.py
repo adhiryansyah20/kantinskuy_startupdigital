@@ -1,0 +1,1 @@
+"""KantinSkuy FastAPI backend."""

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Kelola akun — KantinSkuy</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/kantin/app.css?v=logout-dialog-4">
+    <link rel="stylesheet" href="/static/kantin/auth.css">
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="/admin-panel/" aria-label="KantinSkuy beranda">
+        <span class="brand-mark">K<span>.</span></span>
+        <span class="brand-name">kantin<span>skuy</span></span>
+      </a>
+      <div class="header-account">
+        <div class="account-button">
+          <span class="avatar">{{ user.name[:1]|upper }}</span>
+          <span class="account-copy"><strong>{{ user.name }}</strong><small>Admin</small></span>
+        </div>
+        <form action="/logout" method="post" class="logout-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button class="logout-button" type="submit">Keluar</button>
+        </form>
+      </div>
+    </header>
+    <main class="main-content admin-view" style="max-width:1180px;margin:0 auto">
+      <div class="page-heading">
+        <div><p class="eyebrow">PANEL ADMIN</p><h1>Kelola akun</h1><p>Buat akun mahasiswa, dosen, dan penjual.</p></div>
+        <a class="heading-action" href="/admin-panel/">← Kembali ke dashboard</a>
+      </div>
+      {% if error %}<div class="info-strip" role="alert" style="margin-bottom:16px">{{ error }}</div>{% endif %}
+      <div class="accounts-layout">
+        <section class="auth-card account-form-card">
+          <h2>Buat akun baru</h2>
+          <p class="account-form-intro">Email atau NIM digunakan sebagai identitas login.</p>
+          <form method="post" action="/admin/accounts/" class="account-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <div class="login-field"><label for="name">Nama lengkap</label><input id="name" name="name" maxlength="100" required></div>
+            <div class="login-field"><label for="identity">Email atau NIM</label><input id="identity" name="identity" maxlength="120" required></div>
+            <div class="login-field"><label for="role">Role akun</label><select id="role" name="role" required><option value="mahasiswa">Mahasiswa</option><option value="dosen">Dosen</option><option value="penjual">Penjual</option></select></div>
+            <div class="login-field"><label for="password">Kata sandi</label><input id="password" name="password" type="password" minlength="10" required></div>
+            <div class="login-field"><label for="password_confirm">Ulangi kata sandi</label><input id="password_confirm" name="password_confirm" type="password" minlength="10" required></div>
+            <div class="login-field"><label for="tenant_name">Nama kios (untuk penjual)</label><input id="tenant_name" name="tenant_name" maxlength="100"></div>
+            <div class="login-field"><label for="tenant_location">Lokasi kios (untuk penjual)</label><input id="tenant_location" name="tenant_location" maxlength="150"></div>
+            <button class="login-submit" type="submit">Buat akun</button>
+          </form>
+        </section>
+        <section class="table-panel">
+          <div class="table-head"><h2>Akun terdaftar</h2><span class="status-pill blue">{{ users|length }} akun</span></div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Nama</th><th>Email / NIM</th><th>Role</th><th>Status</th></tr></thead>
+              <tbody>
+                {% for account in users %}
+                  <tr>
+                    <td><span class="table-user"><span class="table-avatar">{{ account.name[:1]|upper }}</span><span><strong>{{ account.name }}</strong></span></span></td>
+                    <td>{{ account.login_identity }}</td>
+                    <td>{{ account.role|title }}</td>
+                    <td><span class="status-pill {{ 'green' if account.is_active else 'red' }}">{{ 'Aktif' if account.is_active else 'Nonaktif' }}</span></td>
+                  </tr>
+                {% else %}
+                  <tr><td colspan="4">Belum ada akun.</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </main>
+    <script src="/static/kantin/password-toggle.js" defer></script>
+    <script src="/static/kantin/logout-confirm.js" defer></script>
+  </body>
+</html>
