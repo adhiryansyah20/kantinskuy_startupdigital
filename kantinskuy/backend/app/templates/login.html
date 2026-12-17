@@ -34,8 +34,8 @@
         <div class="auth-card-heading">
           <span class="auth-icon">↗</span>
           <p class="eyebrow">SELAMAT DATANG KEMBALI</p>
-          <h2 id="login-title">Masuk ke akunmu</h2>
-          <p>Gunakan email atau NIM yang terdaftar.</p>
+          <h2 id="login-title">Masuk pengelola</h2>
+          <p>Login hanya diperlukan untuk mengelola kios dan administrasi.</p>
         </div>
         {% if error %}<div class="form-errors" role="alert">{{ error }}</div>{% endif %}
         {% if success %}<div class="info-strip" role="status" style="margin-bottom:16px">{{ success }}</div>{% endif %}
@@ -53,9 +53,9 @@
         </form>
         <div class="login-hint">
           <span class="hint-lock">♙</span>
-          <p>Dashboard terbuka sesuai role akun: mahasiswa, dosen, penjual, atau admin.</p>
+          <p>Pelanggan dapat melihat menu dan memesan tanpa membuat akun.</p>
         </div>
-        <p class="auth-footer">Belum punya akun? <a href="/register">Daftar sebagai mahasiswa atau dosen</a>.</p>
+        <p class="auth-footer"><a href="/">← Kembali ke menu dan pesan sebagai tamu</a></p>
       </section>
     </main>
     <footer class="auth-bottom">© KantinSkuy · Layanan kantin kampus</footer>

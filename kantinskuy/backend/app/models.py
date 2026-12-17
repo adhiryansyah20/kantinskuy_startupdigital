@@ -1,7 +1,7 @@
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, JSON, Numeric, String, func
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, JSON, Numeric, String, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -58,6 +58,14 @@ class Tenant(Base):
     menus: Mapped[list["Menu"]] = relationship(back_populates="tenant")
 
 
+class TenantQueueCounter(Base):
+    __tablename__ = "tenant_queue_counters"
+
+    tenant_id: Mapped[int] = mapped_column(ForeignKey("tenants.id"), primary_key=True)
+    queue_date: Mapped[date] = mapped_column(Date, primary_key=True)
+    last_number: Mapped[int] = mapped_column(nullable=False, default=0)
+
+
 class Category(Base):
     __tablename__ = "categories"
 
@@ -91,16 +99,31 @@ class Menu(Base):
 
 class Order(Base):
     __tablename__ = "kantinskuy_orders"
+    __table_args__ = (
+        UniqueConstraint(
+            "tenant_id",
+            "queue_date",
+            "queue_number",
+            name="uq_order_tenant_daily_queue",
+        ),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     order_number: Mapped[str] = mapped_column(String(30), unique=True, nullable=False)
-    customer_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+    customer_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     tenant_id: Mapped[int] = mapped_column(ForeignKey("tenants.id"), nullable=False)
     items: Mapped[list[dict]] = mapped_column(JSON, nullable=False)
     total: Mapped[int] = mapped_column(nullable=False)
     status: Mapped[str] = mapped_column(String(30), nullable=False, default="Menunggu konfirmasi")
+    service_mode: Mapped[str] = mapped_column(
+        String(30), nullable=False, default="Dibungkus", server_default="Dibungkus"
+    )
     pickup_time: Mapped[str] = mapped_column(String(30), nullable=False)
     payment_method: Mapped[str] = mapped_column(String(30), nullable=False)
+    guest_name: Mapped[str | None] = mapped_column(String(100))
+    guest_session_id: Mapped[str | None] = mapped_column(String(64), index=True)
+    queue_date: Mapped[date] = mapped_column(Date, nullable=False)
+    queue_number: Mapped[int] = mapped_column(nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, server_default=func.current_timestamp()
     )
@@ -111,7 +134,7 @@ class Order(Base):
         onupdate=func.current_timestamp(),
     )
 
-    customer: Mapped[User] = relationship()
+    customer: Mapped[User | None] = relationship()
     tenant: Mapped[Tenant] = relationship()
     notifications: Mapped[list["Notification"]] = relationship(back_populates="order")
 

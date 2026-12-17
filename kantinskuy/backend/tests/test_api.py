@@ -18,6 +18,8 @@ from backend.app.database import SessionLocal, engine  # noqa: E402
 from backend.app.main import app  # noqa: E402
 from backend.app.models import Tenant  # noqa: E402
 
+assert TEST_DATABASE.name in str(engine.url)
+
 
 @pytest.fixture(scope="session", autouse=True)
 def remove_test_database():
@@ -128,9 +130,14 @@ def test_order_checkout_status_updates_and_notifications_are_shared(client):
     assert created.status_code == 201
     assert len(created.json()) == 2
     order = next(item for item in created.json() if item["shop"] == "Warung Bu Siti")
-    assert next(item for item in created.json() if item["shop"] == "Mie Ayam Pak Darto")["total"] == 15000
+    other_shop_order = next(item for item in created.json() if item["shop"] == "Mie Ayam Pak Darto")
+    assert other_shop_order["total"] == 15000
     assert order["total"] == 36000
     assert order["status"] == "Menunggu konfirmasi"
+    assert order["queue_number"] == "001"
+    assert other_shop_order["queue_number"] == "001"
+    assert order["queue_date"] == other_shop_order["queue_date"]
+    assert order["service_mode"] == "Dibungkus"
     assert any(item["title"] == "Pesanan berhasil dibuat" for item in client.get("/api/notifications").json())
 
     with TestClient(app) as seller_client:
@@ -210,6 +217,86 @@ def test_order_creation_requires_login_and_csrf(client):
         },
     )
     assert response.status_code == 403
+
+
+def test_guest_checkout_creates_trackable_order_without_account(client):
+    homepage = client.get("/")
+    assert homepage.status_code == 200
+    assert "guest_mode" in homepage.text
+    csrf_token = re.search(r'"csrf_token":\s*"([^"]+)"', homepage.text).group(1)
+    menu = client.get("/api/menu").json()[0]
+    payload = {
+        "items": [{"menu_id": menu["id"], "quantity": 2}],
+        "payment_method": "Tunai di kantin",
+        "service_mode": "Makan di tempat",
+        "customer_name": "Pemesan Tamu",
+    }
+
+    assert client.post("/api/guest/orders", json=payload).status_code == 403
+    created = client.post(
+        "/api/guest/orders",
+        headers={"X-CSRF-Token": csrf_token},
+        json=payload,
+    )
+    assert created.status_code == 201
+    order = created.json()[0]
+    assert order["customer"] == "Pemesan Tamu"
+    assert order["total"] == int(float(menu["price"])) * 2
+    assert int(order["queue_number"]) > 0
+    assert order["service_mode"] == "Makan di tempat"
+    assert order["pickup"] == "Segera"
+    assert client.get("/api/orders").status_code == 401
+    assert client.get("/api/guest/orders").json()[0]["id"] == order["id"]
+
+    second_order = client.post(
+        "/api/guest/orders",
+        headers={"X-CSRF-Token": csrf_token},
+        json=payload,
+    )
+    assert second_order.status_code == 201
+    next_order = second_order.json()[0]
+    assert next_order["queue_date"] == order["queue_date"]
+    assert int(next_order["queue_number"]) == int(order["queue_number"]) + 1
+
+    with TestClient(app) as another_browser:
+        assert another_browser.get("/api/guest/orders").json() == []
+
+    with TestClient(app) as seller_client:
+        seller_login = seller_client.post(
+            "/api/auth/login",
+            json={"identity": "siti@kantinskuy.local", "password": "penjual123"},
+        )
+        incoming = seller_client.get("/api/orders").json()
+        seller_order = next(item for item in incoming if item["id"] == order["id"])
+        assert seller_order["queue_number"] == order["queue_number"]
+        assert seller_order["service_mode"] == "Makan di tempat"
+        updated = seller_client.patch(
+            f"/api/orders/{seller_order['db_id']}/status",
+            headers={"X-CSRF-Token": seller_login.headers["x-csrf-token"]},
+            json={"status": "Sedang diproses"},
+        )
+        assert updated.status_code == 200
+
+    tracked_order = next(
+        item for item in client.get("/api/guest/orders").json() if item["id"] == order["id"]
+    )
+    assert tracked_order["status"] == "Sedang diproses"
+
+
+def test_queue_number_resets_per_tenant_and_date(client):
+    from datetime import date
+
+    from backend.app.main import next_queue_number
+
+    with SessionLocal() as db:
+        tenants = db.scalars(sa.select(Tenant).order_by(Tenant.id)).all()
+        queue_day = date(2025, 1, 1)
+        next_day = date(2025, 1, 2)
+        assert next_queue_number(db, tenants[0].id, queue_day) == 1
+        assert next_queue_number(db, tenants[0].id, queue_day) == 2
+        assert next_queue_number(db, tenants[0].id, next_day) == 1
+        assert next_queue_number(db, tenants[1].id, queue_day) == 1
+        db.rollback()
 
 
 @pytest.mark.parametrize(
@@ -296,7 +383,7 @@ def test_public_registration_rejects_seller_and_admin_roles(client):
 def test_login_page_has_csrf_and_invalid_credentials_are_rejected(client):
     page = client.get("/login")
     assert page.status_code == 200
-    assert 'href="/register"' in page.text
+    assert 'href="/">← Kembali ke menu' in page.text
     assert 'name="csrf_token"' in page.text
 
     csrf_token = re.search(r'name="csrf_token" value="([^"]+)"', page.text).group(1)

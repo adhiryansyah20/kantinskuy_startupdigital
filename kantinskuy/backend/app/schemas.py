@@ -61,8 +61,13 @@ class OrderItemCreate(BaseModel):
 
 class OrderCreate(BaseModel):
     items: list[OrderItemCreate] = Field(min_length=1, max_length=100)
-    pickup_time: str = Field(min_length=1, max_length=30)
+    pickup_time: str = Field(default="Segera", min_length=1, max_length=30)
+    service_mode: Literal["Makan di tempat", "Dibungkus"] = "Dibungkus"
     payment_method: Literal["QRIS", "Tunai di kantin", "E-wallet"]
+
+
+class GuestOrderCreate(OrderCreate):
+    customer_name: str = Field(min_length=1, max_length=100)
 
 
 class OrderStatusUpdate(BaseModel):

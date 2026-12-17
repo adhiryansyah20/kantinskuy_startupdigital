@@ -20,6 +20,9 @@
           <span class="brand-name">kantin<span>skuy</span></span>
         </a>
         <div class="header-account">
+          {% if is_guest %}
+          <a class="logout-button" href="/login">Masuk pengelola</a>
+          {% else %}
           <div class="account-button" aria-label="Akun pengguna">
             <span class="avatar">{{ user.name[:1]|upper }}</span>
             <span class="account-copy"><strong>{{ user.name }}</strong><small>{{ dashboard_context.role_label }}</small></span>
@@ -28,6 +31,7 @@
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <button class="logout-button" type="submit">Keluar</button>
           </form>
+          {% endif %}
         </div>
       </header>
       <div class="app-layout">

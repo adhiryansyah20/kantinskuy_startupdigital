@@ -28,6 +28,11 @@
     "Ditolak": "red",
   };
   const navItems = {
+    guest: [
+      { page: "home", label: "Beranda", icon: "⌂" },
+      { page: "browse", label: "Cari makanan", icon: "⌕" },
+      { page: "orders", label: "Pesanan", icon: "▣" },
+    ],
     student: [
       { page: "home", label: "Beranda", icon: "⌂" },
       { page: "browse", label: "Cari makanan", icon: "⌕" },
@@ -57,6 +62,7 @@
   };
   const dashboardContext = JSON.parse(document.getElementById("dashboard-context").textContent);
   const serverMode = dashboardContext.orders_api === true;
+  const guestMode = dashboardContext.guest_mode === true;
   const accountName = dashboardContext.full_name;
   const firstName = accountName.trim().split(/\s+/)[0] || accountName;
   const sellerName = dashboardContext.seller_name || accountName;
@@ -155,9 +161,9 @@
       return;
     }
     container.innerHTML = `
-      <p class="sidebar-label">${state.role === "student" || state.role === "dosen" ? "Menu utama" : state.role === "seller" ? "Kelola kios" : "Administrasi"}</p>
+      <p class="sidebar-label">${state.role === "guest" || state.role === "student" || state.role === "dosen" ? "Menu utama" : state.role === "seller" ? "Kelola kios" : "Administrasi"}</p>
       <div class="side-links">${links}</div>
-      ${state.role === "student" || state.role === "dosen" ? `<div class="side-note"><p>Jeda makan, tanpa antre ✨</p><small>Pesan sekarang dan ambil saat istirahat tiba.</small></div>` : ""}
+      ${state.role === "guest" || state.role === "student" || state.role === "dosen" ? `<div class="side-note"><p>Jeda makan, tanpa antre ✨</p><small>Pesan sekarang dan ambil saat istirahat tiba.</small></div>` : ""}
       ${state.role === "seller" ? `<div class="side-note"><p>Butuh bantuan?</p><small>Tim KantinSkuy siap bantu kiosmu berkembang.</small></div>` : ""}
       ${state.role === "admin" ? `<div class="side-note"><p>Panel pengelola</p><small>Data demo untuk pratinjau tampilan admin.</small></div>` : ""}`;
   };
@@ -236,14 +242,14 @@
   const ordersPage = () => `${heading("AKTIVITASMU", "Pesanan saya", "Pantau pesanan dan riwayat makanmu.")}
     <div class="tabs">${["Semua", "Berlangsung", "Selesai"].map((filter) => `<button class="tab-button ${selectedOrderStatus === filter ? "active" : ""}" type="button" data-order-filter="${filter}">${filter}</button>`).join("")}</div>
     <section class="list-panel">${state.orders.filter((order) => selectedOrderStatus === "Semua" || (selectedOrderStatus === "Selesai" ? order.status === "Selesai" : !["Selesai", "Ditolak"].includes(order.status))).map((order) => `
-      <article class="order-card"><div><span class="order-id">${escapeHtml(order.id)} · ${escapeHtml(order.time)}</span><h3>${escapeHtml(order.shop)}</h3><p>${escapeHtml(order.items)}</p><p>Total pembayaran <strong>${money(order.total)}</strong></p>${order.pickup ? `<p>Pickup <strong>${escapeHtml(order.pickup)}</strong></p>` : ""}${order.payment ? `<p>Metode bayar <strong>${escapeHtml(order.payment)}</strong></p>` : ""}</div>${statusPill(order.status)}</article>`).join("") || `<div class="empty-state"><span>🧾</span><h3>Belum ada pesanan</h3><p>Pesanan kamu akan tampil di sini.</p></div>`}</section>`;
+      <article class="order-card receipt-card"><div><div class="receipt-heading"><span class="eyebrow">BUKTI PESANAN</span><span class="order-id">${escapeHtml(order.id)} · ${escapeHtml(order.time)}</span></div><div class="receipt-queue"><span>Nomor antrean</span><strong>#${escapeHtml(order.queue_number || "—")}</strong></div><h3>${escapeHtml(order.shop)}</h3><p>Pemesan <strong>${escapeHtml(order.customer)}</strong></p><p>${escapeHtml(order.items)}</p><p>Mode <strong>${escapeHtml(order.service_mode || "Dibungkus")}</strong></p><p>Total pembayaran <strong>${money(order.total)}</strong></p>${order.service_mode !== "Makan di tempat" && order.pickup ? `<p>Waktu ambil <strong>${escapeHtml(order.pickup)}</strong></p>` : ""}${order.payment ? `<p>Metode bayar <strong>${escapeHtml(order.payment)}</strong></p>` : ""}</div><div class="receipt-status">${statusPill(order.status)}</div></article>`).join("") || `<div class="empty-state"><span>🧾</span><h3>Belum ada pesanan</h3><p>Pesanan kamu akan tampil di sini.</p></div>`}</section>`;
   const notificationsPage = () => `${heading("KABAR TERBARU", "Notifikasi", "Info terbaru tentang pesanan dan akunmu.", `<button class="text-button" type="button" data-action="read-notifications">Tandai semua dibaca</button>`)}
     <section class="list-panel">${state.notifications.map((notification) => `
       <article class="notification-card"><span class="notification-icon">${notification.icon}</span><div><h3>${escapeHtml(notification.title)}</h3><p>${escapeHtml(notification.body)}</p><small>${escapeHtml(notification.time)}</small></div></article>`).join("") || `<div class="empty-state"><span>🔔</span><h3>Belum ada notifikasi</h3><p>Info pesanan terbaru akan muncul di sini.</p></div>`}</section>`;
   const profilePage = () => `${heading("AKUNMU", "Profil saya", "Kelola informasi akun dan preferensimu.")}
     <section class="profile-panel"><div class="profile-top"><span class="avatar">${escapeHtml(firstName.charAt(0).toUpperCase())}</span><div><h2>${escapeHtml(accountName)}</h2><p>${escapeHtml(dashboardContext.role_label)}${dashboardContext.nim ? ` · ${escapeHtml(dashboardContext.nim)}` : ""}</p></div></div>
       ${[["Email", dashboardContext.email || "Belum diatur"], ["NIM", dashboardContext.nim || "Tidak berlaku"], ["Metode pembayaran", "QRIS · Tunai"], ["Bantuan", "Pertanyaan yang sering diajukan"]].map(([title, detail]) => `<div class="profile-row"><span><strong>${title}</strong><small>${escapeHtml(detail)}</small></span><span class="profile-arrow">›</span></div>`).join("")}</section>`;
-  const sellerOrderCard = (order) => `<article class="seller-order"><div><span class="order-id">${escapeHtml(order.id)} · ${escapeHtml(order.time)}</span><h3>${escapeHtml(order.customer)}</h3><p>${escapeHtml(order.items)}</p><p>Total <strong>${money(order.total)}</strong></p>${order.pickup ? `<p>Pickup <strong>${escapeHtml(order.pickup)}</strong></p>` : ""}${order.payment ? `<p>Metode bayar <strong>${escapeHtml(order.payment)}</strong></p>` : ""}</div>
+  const sellerOrderCard = (order) => `<article class="seller-order"><div><span class="order-id">${escapeHtml(order.id)} · ${escapeHtml(order.time)}</span><h3>Antrean #${escapeHtml(order.queue_number || "—")} · ${escapeHtml(order.customer)}</h3><p>${escapeHtml(order.items)}</p><p>Mode <strong>${escapeHtml(order.service_mode || "Dibungkus")}</strong></p><p>Total <strong>${money(order.total)}</strong></p>${order.service_mode !== "Makan di tempat" && order.pickup ? `<p>Pickup <strong>${escapeHtml(order.pickup)}</strong></p>` : ""}${order.payment ? `<p>Metode bayar <strong>${escapeHtml(order.payment)}</strong></p>` : ""}</div>
     <div class="seller-order-actions">${statusPill(order.status)}
       ${order.status === "Menunggu konfirmasi" ? `<button type="button" data-seller-order="${serverMode ? order.serverId : escapeHtml(order.id)}" data-next="Sedang diproses">Terima pesanan</button><button class="reject" type="button" data-seller-order="${serverMode ? order.serverId : escapeHtml(order.id)}" data-next="Ditolak">Tolak</button>` : ""}
       ${order.status === "Sedang diproses" ? `<button type="button" data-seller-order="${serverMode ? order.serverId : escapeHtml(order.id)}" data-next="Siap diambil">Tandai siap</button>` : ""}
@@ -301,7 +307,7 @@
       "admin-students": () => `${heading("MANAJEMEN", "Data mahasiswa", "Mahasiswa yang menggunakan KantinSkuy.")}${adminRowsPage("students")}`,
       "admin-orders": () => `${heading("TRANSAKSI", "Semua pesanan", "Pantau status seluruh pesanan kantin.")}${adminRowsPage("orders")}`,
     };
-    return state.role === "student" || state.role === "dosen" ? studentPages[state.page]() : state.role === "seller" ? sellerPages[state.page]() : adminPages[state.page]();
+    return state.role === "guest" || state.role === "student" || state.role === "dosen" ? studentPages[state.page]() : state.role === "seller" ? sellerPages[state.page]() : adminPages[state.page]();
   };
   const render = () => {
     updateTopbar();
@@ -360,9 +366,10 @@
     time: displayTime(order.created_at),
   });
   const refreshServerData = async () => {
+    const ordersPath = guestMode ? "/api/guest/orders" : "/api/orders";
     const [orders, notifications] = await Promise.all([
-      apiRequest("/api/orders"),
-      apiRequest("/api/notifications"),
+      apiRequest(ordersPath),
+      guestMode ? Promise.resolve([]) : apiRequest("/api/notifications"),
     ]);
     state.orders = orders.map(mapServerOrder);
     state.sellerOrders = orders.map(mapServerOrder);
@@ -418,14 +425,19 @@
         }
         return { menu_id: menu.id, quantity };
       });
-      const createdOrders = await apiRequest("/api/orders", {
+      const createdOrders = await apiRequest(guestMode ? "/api/guest/orders" : "/api/orders", {
         method: "POST",
         body: JSON.stringify({
           items,
-          pickup_time: values.pickup,
+          pickup_time: values.service_mode === "Makan di tempat" ? "Segera" : values.pickup,
+          service_mode: values.service_mode,
           payment_method: values.payment,
+          ...(guestMode ? {
+            customer_name: values.customer_name,
+          } : {}),
         }),
       });
+      state.orders = [...createdOrders.map(mapServerOrder), ...state.orders];
       state.cart = {};
       modalRoot.innerHTML = "";
       try {
@@ -435,8 +447,8 @@
       }
       navigate("orders");
       toast(createdOrders.length === 1
-        ? `Pesanan ${createdOrders[0].id} berhasil dibuat`
-        : `${createdOrders.length} pesanan berhasil dibuat`);
+        ? `Antrean #${createdOrders[0].queue_number} di ${createdOrders[0].shop} berhasil dibuat`
+        : `Tiket terpisah: ${createdOrders.map((order) => `${order.shop} #${order.queue_number}`).join("; ")}`);
     } catch (error) {
       if (modalRoot.querySelector(".submit")) {
         const button = modalRoot.querySelector(".submit");
@@ -469,10 +481,18 @@
   };
   const checkout = () => {
     if (!cartContents().length) return toast("Keranjang masih kosong");
-    openModal("Atur pesananmu", "Pilih metode pembayaran dan waktu pengambilan.", `
+    const shopCount = new Set(cartContents().map(({ product }) => product.seller)).size;
+    const splitNotice = shopCount > 1
+      ? `<p class="checkout-split-note">${shopCount} kios dipilih. Tiap kios membuat bukti dan nomor antrean sendiri.</p>`
+      : "";
+    const guestFields = guestMode ? `
+      <div class="form-field"><label for="checkout-name">Nama pemesan</label><input id="checkout-name" name="customer_name" type="text" maxlength="100" autocomplete="name" required placeholder="Nama yang akan disebut saat mengambil"></div>` : "";
+    openModal("Atur pesananmu", guestMode ? "Isi nama pemesan, pilih jenis pesanan dan metode pembayaran." : "Pilih jenis pesanan dan metode pembayaran.", `
+      ${guestFields}
+      <div class="form-field"><label for="checkout-service-mode">Jenis pesanan</label><select id="checkout-service-mode" name="service_mode" data-service-mode><option value="Dibungkus">Dibungkus</option><option value="Makan di tempat">Makan di tempat</option></select></div>
       <div class="form-field"><label for="checkout-payment">Metode pembayaran</label><select id="checkout-payment" name="payment"><option>QRIS</option><option>Tunai di kantin</option><option>E-wallet</option></select></div>
-      <div class="form-field"><label for="checkout-pickup">Jadwal pickup</label><select id="checkout-pickup" name="pickup"><option>12.00 – 12.30</option><option>12.30 – 13.00</option><option>13.00 – 13.30</option></select></div>
-      <div class="info-strip" style="margin-top:14px"><span>🛍️</span><div>Total pesanan <strong>${money(cartTotal())}</strong></div></div>`, (values) => {
+      <div class="form-field" data-pickup-field><label for="checkout-pickup">Waktu pengambilan</label><select id="checkout-pickup" name="pickup"><option>12.00 – 12.30</option><option>12.30 – 13.00</option><option>13.00 – 13.30</option></select></div>
+      <div class="info-strip" style="margin-top:14px"><span>🛍️</span><div>Total pesanan <strong>${money(cartTotal())}</strong>${guestMode ? "<br>Status pesanan dapat dilihat di menu Pesanan pada browser ini." : ""}${splitNotice}</div></div>`, (values) => {
       if (serverMode) {
         void submitServerCheckout(values);
         return false;
@@ -488,7 +508,8 @@
       let nextOrderNumber = state.orders.reduce((highest, order) => Math.max(highest, Number(order.id.slice(-4)) || 0), 142) + 1;
       const orderNumbers = [];
       itemsByShop.forEach((items, shop) => {
-        const orderNumber = `KS-${String(nextOrderNumber++).padStart(4, "0")}`;
+        const sequenceNumber = nextOrderNumber++;
+        const orderNumber = `KS-${String(sequenceNumber).padStart(4, "0")}`;
         const orderItems = items.map(({ product, quantity }) => `${product.name} × ${quantity}`).join(" · ");
         const total = items.reduce((sum, { product, quantity }) => sum + product.price * quantity, 0);
         const order = {
@@ -498,8 +519,10 @@
           items: orderItems,
           total,
           status: "Menunggu konfirmasi",
+          queue_number: String(sequenceNumber).padStart(3, "0"),
+          service_mode: values.service_mode,
           time: "Baru saja",
-          pickup: values.pickup,
+          pickup: values.service_mode === "Makan di tempat" ? "Segera" : values.pickup,
           payment: values.payment,
         };
         state.orders.unshift(order);
@@ -640,6 +663,11 @@
       searchInput.focus();
       searchInput.setSelectionRange(cursor, cursor);
     }
+  });
+  document.addEventListener("change", (event) => {
+    if (!event.target.matches("[data-service-mode]")) return;
+    const pickupField = modalRoot.querySelector("[data-pickup-field]");
+    if (pickupField) pickupField.hidden = event.target.value === "Makan di tempat";
   });
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && modalRoot.innerHTML) modalRoot.innerHTML = "";

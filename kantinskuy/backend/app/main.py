@@ -2,21 +2,25 @@ from contextlib import asynccontextmanager
 import hmac
 import os
 import secrets
+from datetime import date, datetime
 from pathlib import Path
 from typing import Annotated
+from zoneinfo import ZoneInfo
 
 import sqlalchemy as sa
 from fastapi import Depends, FastAPI, Form, HTTPException, Request, status
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session, joinedload
 from starlette.middleware.sessions import SessionMiddleware
 
 from .database import SessionLocal, create_tables, engine, get_db
-from .models import Category, Menu, Notification, Order, Tenant, User
+from .models import Category, Menu, Notification, Order, Tenant, TenantQueueCounter, User
 from .schemas import (
     AccountCreate,
+    GuestOrderCreate,
     LoginRequest,
     MenuResponse,
     OrderCreate,
@@ -344,6 +348,31 @@ def render_dashboard(request: Request, user: User, tenant: Tenant | None):
     )
 
 
+def render_guest_storefront(request: Request):
+    request.session.setdefault("guest_session_id", secrets.token_urlsafe(32))
+    csrf_token = issue_csrf_token(request)
+    dashboard_context = {
+        "role": "guest",
+        "full_name": "Tamu",
+        "role_label": "Pesan tanpa akun",
+        "email": "",
+        "nim": "",
+        "orders_api": True,
+        "guest_mode": True,
+        "csrf_token": csrf_token,
+    }
+    return templates.TemplateResponse(
+        request=request,
+        name="dashboard.html",
+        context={
+            "user": {"name": "Tamu"},
+            "csrf_token": csrf_token,
+            "dashboard_context": dashboard_context,
+            "is_guest": True,
+        },
+    )
+
+
 def admin_accounts_context(request: Request, db: Session, user: User, error: str | None = None):
     users = db.scalars(sa.select(User).order_by(User.created_at.desc())).all()
     return templates.TemplateResponse(
@@ -361,7 +390,9 @@ def admin_accounts_context(request: Request, db: Session, user: User, error: str
 @app.get("/", include_in_schema=False)
 def index(request: Request, db: Annotated[Session, Depends(get_db)]):
     user = get_optional_user(request, db)
-    return RedirectResponse("/dashboard/" if user else "/login", status_code=303)
+    if user:
+        return RedirectResponse("/dashboard/", status_code=303)
+    return render_guest_storefront(request)
 
 
 @app.get("/login", response_class=HTMLResponse, include_in_schema=False)
@@ -621,15 +652,44 @@ def order_payload(order: Order) -> dict:
     return {
         "db_id": order.id,
         "id": order.order_number,
-        "customer": order.customer.name,
+        "customer": order.customer.name if order.customer else order.guest_name,
         "shop": order.tenant.name,
         "items": order.items,
         "total": order.total,
         "status": order.status,
+        "queue_number": f"{order.queue_number:03d}",
+        "queue_date": order.queue_date.isoformat(),
+        "service_mode": order.service_mode,
         "pickup": order.pickup_time,
         "payment": order.payment_method,
         "created_at": order.created_at.isoformat(),
     }
+
+
+def next_queue_number(db: Session, tenant_id: int, queue_date: date) -> int:
+    if db.get_bind().dialect.name != "sqlite":
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Nomor antrean harian per kios saat ini memerlukan database SQLite.",
+        )
+    statement = (
+        sqlite_insert(TenantQueueCounter)
+        .values(tenant_id=tenant_id, queue_date=queue_date, last_number=1)
+        .on_conflict_do_update(
+            index_elements=["tenant_id", "queue_date"],
+            set_={"last_number": TenantQueueCounter.last_number + 1},
+        )
+    )
+    db.execute(statement)
+    queue_number = db.scalar(
+        sa.select(TenantQueueCounter.last_number).where(
+            TenantQueueCounter.tenant_id == tenant_id,
+            TenantQueueCounter.queue_date == queue_date,
+        )
+    )
+    if queue_number is None:
+        raise RuntimeError("Nomor antrean tidak berhasil dibuat.")
+    return queue_number
 
 
 @app.get("/api/orders", tags=["orders"])
@@ -647,21 +707,21 @@ def list_orders(
         query = query.where(Order.tenant_id == tenant.id)
     elif user.role != Role.ADMIN.value:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Akses pesanan ditolak.")
-    orders = db.scalars(query.order_by(Order.created_at.desc(), Order.id.desc())).unique().all()
+    ordering = (Order.created_at.desc(), Order.id.desc())
+    if user.role == Role.PENJUAL.value:
+        ordering = (Order.queue_date.desc(), Order.queue_number.asc(), Order.id.asc())
+    orders = db.scalars(query.order_by(*ordering)).unique().all()
     return [order_payload(order) for order in orders]
 
 
-@app.post("/api/orders", status_code=201, tags=["orders"])
-def create_order(
+def build_orders(
     payload: OrderCreate,
-    request: Request,
-    db: Annotated[Session, Depends(get_db)],
-    user: Annotated[User, Depends(get_current_user)],
-):
-    verify_csrf(request, request.headers.get("X-CSRF-Token"))
-    if user.role not in (Role.MAHASISWA.value, Role.DOSEN.value):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Hanya mahasiswa dan dosen yang dapat memesan.")
-
+    db: Session,
+    *,
+    customer: User | None = None,
+    guest_name: str | None = None,
+    guest_session_id: str | None = None,
+) -> list[Order]:
     quantities: dict[int, int] = {}
     for item in payload.items:
         quantities[item.menu_id] = quantities.get(item.menu_id, 0) + item.quantity
@@ -682,6 +742,7 @@ def create_order(
     for menu in menus:
         grouped.setdefault(menu.tenant_id, []).append(menu)
 
+    queue_date = datetime.now(ZoneInfo("Asia/Jakarta")).date()
     created_orders = []
     for tenant_id, tenant_menus in grouped.items():
         items = [
@@ -693,37 +754,102 @@ def create_order(
             for menu in tenant_menus
         ]
         total = sum(item["quantity"] * item["unit_price"] for item in items)
+        queue_number = next_queue_number(db, tenant_id, queue_date)
         order = Order(
             order_number=f"KS-{secrets.token_hex(4).upper()}",
-            customer_id=user.id,
+            customer_id=customer.id if customer else None,
             tenant_id=tenant_id,
             items=items,
             total=total,
-            pickup_time=payload.pickup_time,
+            pickup_time=(
+                "Segera"
+                if payload.service_mode == "Makan di tempat"
+                else payload.pickup_time
+            ),
+            service_mode=payload.service_mode,
             payment_method=payload.payment_method,
+            guest_name=guest_name,
+            guest_session_id=guest_session_id,
+            queue_date=queue_date,
+            queue_number=queue_number,
         )
         db.add(order)
         db.flush()
-        db.add_all(
-            [
+        if customer:
+            db.add(
                 Notification(
-                    user_id=user.id,
+                    user_id=customer.id,
                     order_id=order.id,
                     title="Pesanan berhasil dibuat",
-                    message=f"Pesanan {order.order_number} sudah dikirim ke {order.tenant.name} dan menunggu konfirmasi.",
-                ),
-                Notification(
-                    user_id=order.tenant.user_id,
-                    order_id=order.id,
-                    title="Pesanan baru",
-                    message=f"Ada pesanan baru {order.order_number} dari {user.name}.",
-                ),
-            ]
+                    message=f"Antrean {order.queue_number:03d} ({order.order_number}) sudah dikirim ke {order.tenant.name}.",
+                )
+            )
+        db.add(
+            Notification(
+                user_id=order.tenant.user_id,
+                order_id=order.id,
+                title="Pesanan baru",
+                message=f"Antrean {order.queue_number:03d} ({order.order_number}) dari {customer.name if customer else guest_name}.",
+            )
         )
         created_orders.append(order)
     db.commit()
     for order in created_orders:
         db.refresh(order)
+    return created_orders
+
+
+@app.post("/api/orders", status_code=201, tags=["orders"])
+def create_order(
+    payload: OrderCreate,
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+):
+    verify_csrf(request, request.headers.get("X-CSRF-Token"))
+    if user.role not in (Role.MAHASISWA.value, Role.DOSEN.value):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Hanya mahasiswa dan dosen yang dapat memesan.")
+
+    created_orders = build_orders(payload, db, customer=user)
+    return [order_payload(order) for order in created_orders]
+
+
+@app.get("/api/guest/orders", tags=["orders"])
+def list_guest_orders(
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+):
+    guest_session_id = request.session.get("guest_session_id")
+    if not guest_session_id:
+        return []
+    orders = db.scalars(
+        sa.select(Order)
+        .options(joinedload(Order.customer), joinedload(Order.tenant))
+        .where(Order.guest_session_id == guest_session_id)
+        .order_by(Order.created_at.desc(), Order.id.desc())
+    ).unique().all()
+    return [order_payload(order) for order in orders]
+
+
+@app.post("/api/guest/orders", status_code=201, tags=["orders"])
+def create_guest_order(
+    payload: GuestOrderCreate,
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+):
+    verify_csrf(request, request.headers.get("X-CSRF-Token"))
+    guest_session_id = request.session.setdefault(
+        "guest_session_id", secrets.token_urlsafe(32)
+    )
+    guest_name = payload.customer_name.strip()
+    if not guest_name:
+        raise HTTPException(status_code=422, detail="Nama pemesan wajib diisi.")
+    created_orders = build_orders(
+        payload,
+        db,
+        guest_name=guest_name,
+        guest_session_id=guest_session_id,
+    )
     return [order_payload(order) for order in created_orders]
 
 
@@ -757,14 +883,15 @@ def update_order_status(
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Perubahan status pesanan tidak valid.")
     order.status = payload.status
     title = "Pesanan ditolak" if payload.status == "Ditolak" else f"Pesanan {payload.status.lower()}"
-    db.add(
-        Notification(
-            user_id=order.customer_id,
-            order_id=order.id,
-            title=title,
-            message=f"Pesanan {order.order_number} di {order.tenant.name} {payload.status.lower()}.",
+    if order.customer_id is not None:
+        db.add(
+            Notification(
+                user_id=order.customer_id,
+                order_id=order.id,
+                title=title,
+                message=f"Pesanan {order.order_number} di {order.tenant.name} {payload.status.lower()}.",
+            )
         )
-    )
     db.commit()
     db.refresh(order)
     return order_payload(order)
