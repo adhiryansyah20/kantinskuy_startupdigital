@@ -7,7 +7,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/static/kantin/app.css?v=logout-dialog-4">
+    <link rel="stylesheet" href="/static/kantin/app.css?v=2">
     <link rel="stylesheet" href="/static/kantin/auth.css">
   </head>
   <body>
@@ -29,19 +29,19 @@
     </header>
     <main class="main-content admin-view" style="max-width:1180px;margin:0 auto">
       <div class="page-heading">
-        <div><p class="eyebrow">PANEL ADMIN</p><h1>Kelola akun</h1><p>Buat akun mahasiswa, dosen, dan penjual.</p></div>
+        <div><p class="eyebrow">PANEL ADMIN</p><h1>Kelola akun</h1><p>Buat akun penjual beserta profil kiosnya.</p></div>
         <a class="heading-action" href="/admin-panel/">← Kembali ke dashboard</a>
       </div>
       {% if error %}<div class="info-strip" role="alert" style="margin-bottom:16px">{{ error }}</div>{% endif %}
       <div class="accounts-layout">
         <section class="auth-card account-form-card">
           <h2>Buat akun baru</h2>
-          <p class="account-form-intro">Email atau NIM digunakan sebagai identitas login.</p>
+          <p class="account-form-intro">Email digunakan sebagai identitas login. Pelanggan tidak memerlukan akun.</p>
           <form method="post" action="/admin/accounts/" class="account-form">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <div class="login-field"><label for="name">Nama lengkap</label><input id="name" name="name" maxlength="100" required></div>
-            <div class="login-field"><label for="identity">Email atau NIM</label><input id="identity" name="identity" maxlength="120" required></div>
-            <div class="login-field"><label for="role">Role akun</label><select id="role" name="role" required><option value="mahasiswa">Mahasiswa</option><option value="dosen">Dosen</option><option value="penjual">Penjual</option></select></div>
+            <div class="login-field"><label for="identity">Email</label><input id="identity" name="identity" maxlength="120" required></div>
+            <div class="login-field"><label for="role">Role akun</label><select id="role" name="role" required><option value="penjual">Penjual</option></select></div>
             <div class="login-field"><label for="password">Kata sandi</label><input id="password" name="password" type="password" minlength="10" required></div>
             <div class="login-field"><label for="password_confirm">Ulangi kata sandi</label><input id="password_confirm" name="password_confirm" type="password" minlength="10" required></div>
             <div class="login-field"><label for="tenant_name">Nama kios (untuk penjual)</label><input id="tenant_name" name="tenant_name" maxlength="100"></div>
@@ -53,7 +53,7 @@
           <div class="table-head"><h2>Akun terdaftar</h2><span class="status-pill blue">{{ users|length }} akun</span></div>
           <div class="table-wrap">
             <table class="data-table">
-              <thead><tr><th>Nama</th><th>Email / NIM</th><th>Role</th><th>Status</th></tr></thead>
+              <thead><tr><th>Nama</th><th>Email</th><th>Role</th><th>Status</th></tr></thead>
               <tbody>
                 {% for account in users %}
                   <tr>

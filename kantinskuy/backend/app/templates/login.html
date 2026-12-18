@@ -3,7 +3,10 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#f5f6f2">
+    <meta name="theme-color" content="#0f4c3a">
+    <link rel="manifest" href="/static/kantin/manifest.webmanifest">
+    <link rel="icon" href="/static/kantin/icon-192.png" type="image/png">
+    <link rel="apple-touch-icon" href="/static/kantin/icon-192.png">
     <title>Masuk — KantinSkuy</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -23,7 +26,7 @@
       <section class="auth-story">
         <span class="story-kicker">KANTIN KAMPUS DALAM GENGGAMAN</span>
         <h1>Istirahat enak,<br>tanpa antre panjang.</h1>
-        <p>Pesan menu favoritmu lebih dulu, lalu ambil saat waktunya tiba.</p>
+        <p>Pelanggan memesan langsung tanpa akun. Penjual dan admin masuk di sini.</p>
         <div class="story-food" aria-hidden="true">🍱</div>
         <div class="story-points">
           <span><b>✓</b> Pilihan kios kampus</span>
@@ -33,17 +36,17 @@
       <section class="auth-card" aria-labelledby="login-title">
         <div class="auth-card-heading">
           <span class="auth-icon">↗</span>
-          <p class="eyebrow">SELAMAT DATANG KEMBALI</p>
-          <h2 id="login-title">Masuk pengelola</h2>
-          <p>Login hanya diperlukan untuk mengelola kios dan administrasi.</p>
+          <p class="eyebrow">KHUSUS PENJUAL DAN ADMIN</p>
+          <h2 id="login-title">Masuk ke dashboard</h2>
+          <p>Gunakan email akun penjual atau admin yang dibuat admin kantin.</p>
         </div>
         {% if error %}<div class="form-errors" role="alert">{{ error }}</div>{% endif %}
         {% if success %}<div class="info-strip" role="status" style="margin-bottom:16px">{{ success }}</div>{% endif %}
         <form method="post" action="/login" class="login-form">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <div class="login-field">
-            <label for="identity">Email atau NIM</label>
-            <input id="identity" name="identity" type="text" autocomplete="username" placeholder="Masukkan email atau NIM" required>
+            <label for="identity">Email</label>
+            <input id="identity" name="identity" type="text" autocomplete="username" placeholder="Masukkan email" required>
           </div>
           <div class="login-field">
             <label for="password">Kata sandi</label>
@@ -53,9 +56,9 @@
         </form>
         <div class="login-hint">
           <span class="hint-lock">♙</span>
-          <p>Pelanggan dapat melihat menu dan memesan tanpa membuat akun.</p>
+          <p>Dashboard terbuka sesuai role akun: penjual atau admin.</p>
         </div>
-        <p class="auth-footer"><a href="/">← Kembali ke menu dan pesan sebagai tamu</a></p>
+        <p class="auth-footer">Pelanggan tidak perlu masuk. <a href="/">Pesan makanan sekarang</a>.</p>
       </section>
     </main>
     <footer class="auth-bottom">© KantinSkuy · Layanan kantin kampus</footer>
