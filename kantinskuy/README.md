@@ -66,6 +66,12 @@ Pelanggan memakai header `X-Device-Id` (ID acak 16-64 karakter yang dibuat brows
   `GET/PATCH /api/seller/tenant`, `PUT/DELETE /api/seller/qris`, `GET /api/seller/slots`, `GET/POST /api/seller/menus`, `PATCH/DELETE /api/seller/menus/{id}`
 - Admin: `GET /api/admin/summary`, `GET/POST /api/admin/accounts`, `PATCH /api/admin/accounts/{id}`
 
+## Pengaturan akun penjual dan tombol Kembali
+
+- Penjual membuka **Pengaturan akun** (menu kiri, atau klik nama akun di kanan atas) untuk mengunggah **foto kios** (profil bulat di daftar kios pelanggan) dan **QRIS**. Jadwal pickup kini hanya berisi estimasi waktu siap, kapasitas, dan pemakaian slot.
+- Setiap halaman (kecuali halaman awal) punya tombol **Kembali**. Tombol back browser/HP memakai riwayat yang sama.
+- API: `GET /api/tenants/{id}/photo` (publik), `PUT/DELETE /api/seller/photo`.
+
 ## Pengujian
 
 ```powershell

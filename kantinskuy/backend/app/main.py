@@ -651,6 +651,10 @@ def active_tenant_filter():
     return sa.and_(User.is_active.is_(True), User.role == Role.PENJUAL.value)
 
 
+def tenant_photo_url(tenant: Tenant) -> str | None:
+    return f"/api/tenants/{tenant.id}/photo?v={tenant.photo}" if tenant.photo else None
+
+
 @app.get("/api/tenants", tags=["menu"])
 def list_tenants(db: Annotated[Session, Depends(get_db)]):
     tenants = db.scalars(
@@ -668,6 +672,7 @@ def list_tenants(db: Annotated[Session, Depends(get_db)]):
             "is_open": tenant.is_open,
             "prep_minutes": tenant.prep_minutes,
             "has_qris": bool(tenant.qris_image),
+            "photo_url": tenant_photo_url(tenant),
             "menu_count": len(tenant.menus),
             "available_count": sum(1 for menu in tenant.menus if menu.is_available),
         }
@@ -1102,6 +1107,7 @@ def tenant_payload(tenant: Tenant) -> dict:
         "prep_minutes": tenant.prep_minutes,
         "slot_capacity": tenant.slot_capacity,
         "has_qris": bool(tenant.qris_image),
+        "photo_url": tenant_photo_url(tenant),
     }
 
 
@@ -1165,6 +1171,46 @@ def delete_seller_qris(
     tenant: Annotated[Tenant, Depends(require_seller)],
 ):
     tenant.qris_image = None
+    db.commit()
+    db.refresh(tenant)
+    return tenant_payload(tenant)
+
+
+@app.get("/api/tenants/{tenant_id}/photo", tags=["menu"])
+def tenant_photo(tenant_id: int, db: Annotated[Session, Depends(get_db)]):
+    """Foto profil kios (publik). Gambar disimpan di database, bukan di folder upload."""
+    tenant = db.get(Tenant, tenant_id)
+    if tenant is None or not tenant.photo or not tenant.photo_data:
+        raise HTTPException(status_code=404, detail="Foto kios belum tersedia.")
+    header, _, data = tenant.photo_data.partition(",")
+    media_type = header.removeprefix("data:").split(";")[0]
+    return Response(
+        content=base64.b64decode(data),
+        media_type=media_type,
+        headers={"Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff"},
+    )
+
+
+@app.put("/api/seller/photo", tags=["seller"], dependencies=[Depends(csrf_protect)])
+def upload_seller_photo(
+    payload: MenuPhotoUpload,
+    db: Annotated[Session, Depends(get_db)],
+    tenant: Annotated[Tenant, Depends(require_seller)],
+):
+    tenant.photo_data = payload.image
+    tenant.photo = str(int(time.time()))
+    db.commit()
+    db.refresh(tenant)
+    return tenant_payload(tenant)
+
+
+@app.delete("/api/seller/photo", tags=["seller"], dependencies=[Depends(csrf_protect)])
+def delete_seller_photo(
+    db: Annotated[Session, Depends(get_db)],
+    tenant: Annotated[Tenant, Depends(require_seller)],
+):
+    tenant.photo_data = None
+    tenant.photo = None
     db.commit()
     db.refresh(tenant)
     return tenant_payload(tenant)

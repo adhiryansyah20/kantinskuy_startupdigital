@@ -449,6 +449,29 @@ def test_seller_manages_own_menu(client):
         assert menu["id"] not in [item["id"] for item in seller_client.get("/api/seller/menus").json()]
 
 
+def test_seller_manages_shop_photo(client):
+    with TestClient(app) as seller_client:
+        seller = login(seller_client, SELLER_JOKO)
+        assert seller_client.put("/api/seller/photo", json={"image": TINY_PNG}).status_code == 403  # CSRF
+        assert seller_client.put("/api/seller/photo", headers=seller, json={"image": "bukan-gambar" * 20}).status_code == 422
+        stored = seller_client.put("/api/seller/photo", headers=seller, json={"image": TINY_PNG})
+        assert stored.status_code == 200 and stored.json()["photo_url"].startswith("/api/tenants/")
+        try:
+            joko = next(item for item in client.get("/api/tenants").json() if item["name"] == "Mie Ayam Pak Joko")
+            assert joko["photo_url"] == stored.json()["photo_url"]
+            image = client.get(joko["photo_url"])
+            assert image.status_code == 200 and image.headers["content-type"] == "image/png"
+            # Kios lain tidak ikut punya foto.
+            sari = next(item for item in client.get("/api/tenants").json() if item["name"] == "Warung Bu Sari")
+            assert sari["photo_url"] is None
+            assert client.get(f"/api/tenants/{sari['id']}/photo").status_code == 404
+        finally:
+            removed = seller_client.delete("/api/seller/photo", headers=seller)
+            assert removed.status_code == 200 and removed.json()["photo_url"] is None
+    assert client.get(joko["photo_url"]).status_code == 404
+    assert client.put("/api/seller/photo", json={"image": TINY_PNG}).status_code in (401, 403)  # tanpa login
+
+
 def test_seller_manages_menu_photo(client):
     with TestClient(app) as seller_client:
         seller = login(seller_client, SELLER_JOKO)
@@ -536,7 +559,7 @@ def test_legacy_database_is_migrated(monkeypatch, tmp_path):
     legacy_engine = _use_legacy_engine(monkeypatch, tmp_path, "CREATE TABLE kantinskuy_orders (id INTEGER PRIMARY KEY, order_number VARCHAR(30), status VARCHAR(30), created_at DATETIME)")
     database.migrate_schema()
     inspector = sa.inspect(legacy_engine)
-    assert {"prep_minutes", "slot_capacity"} <= {column["name"] for column in inspector.get_columns("tenants")}
+    assert {"prep_minutes", "slot_capacity", "photo", "photo_data"} <= {column["name"] for column in inspector.get_columns("tenants")}
     assert {"payment_status", "note", "reason", "pickup_date", "customer_name", "customer_phone", "device_id"} <= {column["name"] for column in inspector.get_columns("kantinskuy_orders")}
     with legacy_engine.connect() as connection:
         row = connection.execute(sa.text("SELECT status, payment_status, pickup_date FROM kantinskuy_orders")).one()
