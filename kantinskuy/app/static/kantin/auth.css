@@ -1,6 +1,6 @@
 .auth-page { min-height: 100vh; background: #f5f5f5; }
-.auth-topbar { height: 74px; padding: 0 clamp(20px, 7vw, 110px); display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #e8ebe6; background: white; }
-.auth-top-note { color: #78817d; font-size: 11px; }
+.auth-topbar { height: 74px; padding: 0 clamp(20px, 7vw, 110px); display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #4a1013; background: #5b1519; }
+.auth-top-note { color: #f0d4d6; font-size: 11px; }
 .auth-layout { width: min(1050px, calc(100% - 40px)); min-height: calc(100vh - 128px); margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(330px, 430px); align-items: center; gap: clamp(35px, 7vw, 100px); padding: 48px 0; }
 .auth-story { position: relative; overflow: hidden; min-height: 480px; display: flex; flex-direction: column; justify-content: center; padding: 48px; border-radius: 24px; color: white; background: linear-gradient(145deg, #5b1519, #7b2227); }
 .auth-story::before, .auth-story::after { content: ""; position: absolute; width: 310px; height: 310px; border: 1px solid rgb(255 255 255 / 15%); border-radius: 50%; right: -80px; top: -105px; }
