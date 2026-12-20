@@ -100,7 +100,10 @@ class Menu(Base):
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     price: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
     description: Mapped[str | None] = mapped_column(String(255))
+    # photo = token versi foto (untuk cache-busting URL), None bila menu belum punya foto.
+    # photo_data = data URL gambar; deferred agar daftar menu tidak ikut memuat gambar.
     photo: Mapped[str | None] = mapped_column(String(255))
+    photo_data: Mapped[str | None] = mapped_column(Text, deferred=True)
     is_available: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(

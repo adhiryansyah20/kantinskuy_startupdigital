@@ -46,6 +46,7 @@ from .schemas import (
     AccountUpdate,
     LoginRequest,
     MenuCreate,
+    MenuPhotoUpload,
     MenuResponse,
     MenuUpdate,
     OrderCancel,
@@ -702,6 +703,22 @@ def menu_response(menu: Menu) -> MenuResponse:
         location=menu.tenant.location,
         tenant_is_open=menu.tenant.is_open,
         is_available=menu.is_available,
+        photo_url=f"/api/menu/{menu.id}/photo?v={menu.photo}" if menu.photo else None,
+    )
+
+
+@app.get("/api/menu/{menu_id}/photo", tags=["menu"])
+def menu_photo(menu_id: int, db: Annotated[Session, Depends(get_db)]):
+    """Foto menu (publik). Gambar disimpan di database, bukan di folder upload."""
+    menu = db.get(Menu, menu_id)
+    if menu is None or not menu.photo or not menu.photo_data:
+        raise HTTPException(status_code=404, detail="Foto menu belum tersedia.")
+    header, _, data = menu.photo_data.partition(",")
+    media_type = header.removeprefix("data:").split(";")[0]
+    return Response(
+        content=base64.b64decode(data),
+        media_type=media_type,
+        headers={"Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff"},
     )
 
 
@@ -1254,6 +1271,43 @@ def update_seller_menu(
         menu.description = (changes["description"] or "").strip() or None
     if changes.get("is_available") is not None:
         menu.is_available = changes["is_available"]
+    db.commit()
+    return menu_response(load_seller_menu(db, tenant, menu.id))
+
+
+@app.put(
+    "/api/seller/menus/{menu_id}/photo",
+    response_model=MenuResponse,
+    tags=["seller"],
+    dependencies=[Depends(csrf_protect)],
+)
+def upload_menu_photo(
+    menu_id: int,
+    payload: MenuPhotoUpload,
+    db: Annotated[Session, Depends(get_db)],
+    tenant: Annotated[Tenant, Depends(require_seller)],
+):
+    menu = load_seller_menu(db, tenant, menu_id)
+    menu.photo_data = payload.image
+    menu.photo = str(int(time.time()))
+    db.commit()
+    return menu_response(load_seller_menu(db, tenant, menu.id))
+
+
+@app.delete(
+    "/api/seller/menus/{menu_id}/photo",
+    response_model=MenuResponse,
+    tags=["seller"],
+    dependencies=[Depends(csrf_protect)],
+)
+def delete_menu_photo(
+    menu_id: int,
+    db: Annotated[Session, Depends(get_db)],
+    tenant: Annotated[Tenant, Depends(require_seller)],
+):
+    menu = load_seller_menu(db, tenant, menu_id)
+    menu.photo_data = None
+    menu.photo = None
     db.commit()
     return menu_response(load_seller_menu(db, tenant, menu.id))
 

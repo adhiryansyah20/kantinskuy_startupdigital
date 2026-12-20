@@ -449,6 +449,33 @@ def test_seller_manages_own_menu(client):
         assert menu["id"] not in [item["id"] for item in seller_client.get("/api/seller/menus").json()]
 
 
+def test_seller_manages_menu_photo(client):
+    with TestClient(app) as seller_client:
+        seller = login(seller_client, SELLER_JOKO)
+        created = seller_client.post("/api/seller/menus", headers=seller, json={"name": "Es Campur Foto", "price": 8000, "category": "Minuman"}).json()
+        assert created["photo_url"] is None
+        path = f"/api/seller/menus/{created['id']}/photo"
+        assert seller_client.put(path, json={"image": TINY_PNG}).status_code == 403  # CSRF
+        assert seller_client.put(path, headers=seller, json={"image": "bukan-gambar" * 20}).status_code == 422
+        assert seller_client.put(path, headers=seller, json={"image": "data:image/png;base64," + "A" * 101}).status_code == 422  # base64 rusak
+        stored = seller_client.put(path, headers=seller, json={"image": TINY_PNG})
+        assert stored.status_code == 200
+        assert re.fullmatch(rf"/api/menu/{created['id']}/photo\?v=\d+", stored.json()["photo_url"])
+        public = next(item for item in client.get("/api/menu").json() if item["id"] == created["id"])
+        assert public["photo_url"] == stored.json()["photo_url"]
+        image = client.get(f"/api/menu/{created['id']}/photo")  # publik, tanpa login
+        assert image.status_code == 200 and image.headers["content-type"] == "image/png"
+        assert image.content.startswith(b"\x89PNG")
+        with TestClient(app) as rival:
+            rival_headers = login(rival, SELLER_SARI)
+            assert rival.put(path, headers=rival_headers, json={"image": TINY_PNG}).status_code == 404
+            assert rival.delete(path, headers=rival_headers).status_code == 404
+        removed = seller_client.delete(path, headers=seller)
+        assert removed.status_code == 200 and removed.json()["photo_url"] is None
+        assert client.get(f"/api/menu/{created['id']}/photo").status_code == 404
+        assert seller_client.delete(f"/api/seller/menus/{created['id']}", headers=seller).status_code == 204
+
+
 def test_seller_slot_overview_lists_usage(client):
     assert place_order(client, menu_name="Nasi Rames", quantity=1, slot="15.00–15.15").status_code == 201
     with TestClient(app) as seller_client:

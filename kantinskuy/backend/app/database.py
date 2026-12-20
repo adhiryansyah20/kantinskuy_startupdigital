@@ -40,6 +40,9 @@ _NEW_COLUMNS = {
         "slot_capacity": "INTEGER NOT NULL DEFAULT 10",
         "qris_image": "TEXT",
     },
+    "menus": {
+        "photo_data": "TEXT",
+    },
     "kantinskuy_orders": {
         "pickup_date": "VARCHAR(10)",
         "payment_status": "VARCHAR(20) NOT NULL DEFAULT 'Belum dibayar'",

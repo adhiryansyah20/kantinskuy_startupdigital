@@ -1,3 +1,4 @@
+import base64
 import re
 from decimal import Decimal
 from enum import Enum
@@ -53,6 +54,7 @@ class MenuResponse(BaseModel):
     location: str | None
     tenant_is_open: bool
     is_available: bool
+    photo_url: str | None = None
 
 
 class OrderItemCreate(BaseModel):
@@ -140,12 +142,30 @@ class MenuUpdate(BaseModel):
     is_available: bool | None = None
 
 
+def _validate_image_data_url(value: str) -> str:
+    if not re.fullmatch(r"data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+", value):
+        raise ValueError("Berkas harus gambar PNG, JPG, atau WebP.")
+    try:
+        base64.b64decode(value.partition(",")[2], validate=True)
+    except Exception:
+        raise ValueError("Berkas gambar tidak valid.")
+    return value
+
+
 class QrisUpload(BaseModel):
     image: str = Field(min_length=100, max_length=600_000)
 
     @field_validator("image")
     @classmethod
     def must_be_image(cls, value: str) -> str:
-        if not re.fullmatch(r"data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+", value):
-            raise ValueError("Berkas harus gambar PNG, JPG, atau WebP.")
-        return value
+        return _validate_image_data_url(value)
+
+
+class MenuPhotoUpload(BaseModel):
+    # Browser mengecilkan foto (maks. 640 px) sebelum dikirim, jadi batasnya cukup kecil.
+    image: str = Field(min_length=100, max_length=400_000)
+
+    @field_validator("image")
+    @classmethod
+    def must_be_image(cls, value: str) -> str:
+        return _validate_image_data_url(value)

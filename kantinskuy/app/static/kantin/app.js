@@ -40,7 +40,6 @@
   const navItems = {
     customer: [
       { page: "home", label: "Kios", icon: "⌂" },
-      { page: "browse", label: "Cari makanan", icon: "⌕" },
       { page: "orders", label: "Pesanan saya", icon: "▣" },
     ],
     seller: [
@@ -183,7 +182,7 @@
     const links = navItems[role].map((item) => {
       const count = navCount(item.page);
       return `
-      <button class="side-link ${state.page === item.page ? "active" : ""}" type="button" data-page="${item.page}">
+      <button class="side-link ${state.page === item.page || (isCustomer && item.page === "home" && state.page === "browse") ? "active" : ""}" type="button" data-page="${item.page}">
         <span class="nav-icon">${item.icon}</span><span>${item.label}</span>
         ${count ? `<span class="nav-count">${count}</span>` : ""}
       </button>`;
@@ -255,7 +254,7 @@
     const tag = !menu.tenant_is_open ? "Tutup" : !menu.is_available ? "Habis" : "";
     return `
     <article class="product-card ${ok ? "" : "is-unavailable"}">
-      <div class="product-art"><span class="food-emoji">${CATEGORY_ICONS[menu.category] || "🍽️"}</span>
+      <div class="product-art ${menu.photo_url ? "has-photo" : ""}">${menu.photo_url ? `<img class="product-photo" src="${escapeHtml(menu.photo_url)}" alt="${escapeHtml(menu.name)}" loading="lazy">` : `<span class="food-emoji">${CATEGORY_ICONS[menu.category] || "🍽️"}</span>`}
         ${tag ? `<span class="product-tag unavailable">${tag}</span>` : ""}
       </div>
       <div class="product-info">
@@ -293,7 +292,7 @@
     return `<aside class="pickup-card ${lines.length ? "has-items" : ""}">
       <h3>Keranjang saya</h3><p>${lines.length ? `${escapeHtml(tenant ? tenant.name : "")} · ${lines.length} pilihan menu` : "Pilih menu dari satu kios dulu"}</p>
       ${lines.length ? `<div class="cart-lines">${lines.map(({ menu, quantity }) => `
-        <div class="cart-line"><span>${CATEGORY_ICONS[menu.category] || "🍽️"}</span><span class="cart-name">${escapeHtml(menu.name)}</span>
+        <div class="cart-line"><span class="cart-icon">${menu.photo_url ? `<img class="cart-thumb" src="${escapeHtml(menu.photo_url)}" alt="">` : (CATEGORY_ICONS[menu.category] || "🍽️")}</span><span class="cart-name">${escapeHtml(menu.name)}</span>
           <span class="qty-controls"><button type="button" data-qty="${menu.id}" data-change="-1" aria-label="Kurangi">−</button><strong>${quantity}</strong><button type="button" data-qty="${menu.id}" data-change="1" aria-label="Tambah">+</button></span>
         </div>`).join("")}</div>
         <div class="cart-total"><span>Total</span><span>${money(cartTotal())}</span></div>
@@ -452,7 +451,7 @@
       ${filtered.map(sellerOrderCard).join("") || emptyState("📭", "Tidak ada pesanan", "Pesanan pada tahap ini akan muncul di sini.")}`;
   };
   const sellerMenuPage = () => `${heading("KATALOG KIOS", "Menu saya", "Atur nama, harga, dan ketersediaan menu. Menu Habis tetap tampil di katalog mahasiswa.", `<button class="seller-button" style="width:auto;margin:0" type="button" data-action="add-menu">＋ Tambah menu</button>`)}
-    <section class="list-panel">${state.sellerMenus.map((menu) => `<article class="menu-row"><span class="menu-thumb">${CATEGORY_ICONS[menu.category] || "🍽️"}</span><span><strong>${escapeHtml(menu.name)}</strong><small>${escapeHtml(menu.category || "")}${menu.description ? ` · ${escapeHtml(menu.description)}` : ""}</small></span><span class="product-price">${money(Number(menu.price))}</span><span class="availability"><button class="toggle ${menu.is_available ? "on" : ""}" type="button" data-menu-toggle="${menu.id}" aria-label="Ubah ketersediaan"></button>${menu.is_available ? "Tersedia" : "Habis"}</span><span class="row-actions"><button type="button" data-menu-edit="${menu.id}">Ubah</button><button type="button" class="danger" data-menu-delete="${menu.id}">Hapus</button></span></article>`).join("") || emptyState("🍽️", "Belum ada menu", "Tambahkan menu pertama kiosmu.")}</section>`;
+    <section class="list-panel">${state.sellerMenus.map((menu) => `<article class="menu-row"><span class="menu-thumb ${menu.photo_url ? "has-photo" : ""}">${menu.photo_url ? `<img src="${escapeHtml(menu.photo_url)}" alt="">` : (CATEGORY_ICONS[menu.category] || "🍽️")}</span><span><strong>${escapeHtml(menu.name)}</strong><small>${escapeHtml(menu.category || "")}${menu.description ? ` · ${escapeHtml(menu.description)}` : ""}</small></span><span class="product-price">${money(Number(menu.price))}</span><span class="availability"><button class="toggle ${menu.is_available ? "on" : ""}" type="button" data-menu-toggle="${menu.id}" aria-label="Ubah ketersediaan"></button>${menu.is_available ? "Tersedia" : "Habis"}</span><span class="row-actions"><button type="button" data-menu-edit="${menu.id}">Ubah</button><button type="button" class="danger" data-menu-delete="${menu.id}">Hapus</button></span></article>`).join("") || emptyState("🍽️", "Belum ada menu", "Tambahkan menu pertama kiosmu.")}</section>`;
   const sellerSlotsPage = () => {
     const tenant = state.tenant;
     const upcoming = state.slots.filter((slot) => !slot.past);
@@ -635,16 +634,58 @@
     <div class="form-field"><label for="menu-name">Nama menu</label><input id="menu-name" name="name" required maxlength="100" value="${escapeHtml(menu.name || "")}" placeholder="Contoh: Nasi Uduk"></div>
     <div class="form-field"><label for="menu-category">Kategori</label><select id="menu-category" name="category">${CATEGORIES.map((name) => `<option ${menu.category === name ? "selected" : ""}>${name}</option>`).join("")}</select></div>
     <div class="form-field"><label for="menu-price">Harga (Rp)</label><input id="menu-price" name="price" type="number" min="500" max="1000000" step="500" required value="${menu.price ? Number(menu.price) : ""}" placeholder="15000"></div>
-    <div class="form-field"><label for="menu-desc">Deskripsi singkat (opsional)</label><input id="menu-desc" name="description" maxlength="255" value="${escapeHtml(menu.description || "")}"></div>`;
+    <div class="form-field"><label for="menu-desc">Deskripsi singkat (opsional)</label><input id="menu-desc" name="description" maxlength="255" value="${escapeHtml(menu.description || "")}"></div>
+    <div class="form-field"><label for="menu-photo">Foto menu (opsional)</label>
+      ${menu.photo_url ? `<div class="photo-current"><img src="${escapeHtml(menu.photo_url)}" alt=""><label class="photo-remove"><input type="checkbox" name="remove_photo" value="1"> Hapus foto</label></div>` : ""}
+      <input id="menu-photo" name="photo" type="file" accept="image/png,image/jpeg,image/webp">
+      <small class="field-hint">JPG atau PNG. Foto dikecilkan otomatis sebelum disimpan.</small></div>`;
   const menuPayload = (values) => ({ name: values.name.trim(), category: values.category, price: Number(values.price), description: values.description || null });
+  const imageToDataUrl = (file, maxSide, mime, quality, maxChars) => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Berkas tidak dapat dibaca."));
+    reader.onload = () => {
+      const image = new Image();
+      image.onerror = () => reject(new Error("Berkas bukan gambar yang valid (pakai JPG atau PNG)."));
+      image.onload = () => {
+        const scale = Math.min(1, maxSide / Math.max(image.width, image.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(image.width * scale));
+        canvas.height = Math.max(1, Math.round(image.height * scale));
+        const context = canvas.getContext("2d");
+        context.fillStyle = "#fff";
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+        let q = quality;
+        let output = canvas.toDataURL(mime, q);
+        while (output.length > maxChars && q > 0.4) { q -= 0.1; output = canvas.toDataURL(mime, q); }
+        if (output.length > maxChars) reject(new Error("Foto terlalu besar. Pilih foto lain."));
+        else resolve(output);
+      };
+      image.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+  // Foto dikirim terpisah dari data menu; kegagalan foto tidak membatalkan menu yang sudah tersimpan.
+  const applyMenuPhoto = async (menuId, values) => {
+    try {
+      if (values.photo && values.photo.size) {
+        const image = await imageToDataUrl(values.photo, 640, "image/jpeg", 0.82, 380000);
+        await apiRequest(`/api/seller/menus/${menuId}/photo`, { method: "PUT", body: { image } });
+      } else if (values.remove_photo) {
+        await apiRequest(`/api/seller/menus/${menuId}/photo`, { method: "DELETE" });
+      }
+    } catch (error) { toast(`Menu tersimpan, tetapi foto gagal: ${error.message}`); }
+  };
   const addMenuModal = () => openModal("Tambah menu", "Menu baru langsung tampil di katalog mahasiswa.", menuForm(), async (values) => {
-    await apiRequest("/api/seller/menus", { method: "POST", body: menuPayload(values) });
+    const created = await apiRequest("/api/seller/menus", { method: "POST", body: menuPayload(values) });
+    await applyMenuPhoto(created.id, values);
     await loadSeller(); render();
     toast("Menu baru berhasil ditambahkan");
     return true;
   }, "seller-theme");
   const editMenuModal = (menu) => openModal("Ubah menu", "Perubahan harga langsung tampil di katalog.", menuForm(menu), async (values) => {
     await apiRequest(`/api/seller/menus/${menu.id}`, { method: "PATCH", body: menuPayload(values) });
+    await applyMenuPhoto(menu.id, values);
     await loadSeller(); render();
     toast("Menu diperbarui");
     return true;
