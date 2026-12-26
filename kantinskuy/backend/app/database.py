@@ -39,7 +39,7 @@ _NEW_COLUMNS = {
         "prep_minutes": "INTEGER NOT NULL DEFAULT 10",
         "slot_capacity": "INTEGER NOT NULL DEFAULT 10",
         "qris_image": "TEXT",
-        "photo": "VARCHAR(255)",
+        "photo": "VARCHAR(32)",
         "photo_data": "TEXT",
     },
     "menus": {

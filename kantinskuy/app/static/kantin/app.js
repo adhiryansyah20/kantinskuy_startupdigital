@@ -75,8 +75,6 @@
     summary: null,
     accounts: [],
     adminSearch: "",
-    views: [],
-    viewIndex: 0,
   };
 
   const appContent = document.getElementById("app-content");
@@ -102,9 +100,19 @@
   const statusPill = (status) => `<span class="status-pill ${statusClass(status)}">${escapeHtml(status)}</span>`;
   const isActiveOrder = (order) => ACTIVE_STATUSES.includes(order.status);
   const itemsText = (order) => order.items.map((item) => `${item.name} × ${item.quantity}`).join(" · ");
+  // Riwayat tampilan: tombol Kembali di halaman dan tombol back browser/HP bergerak antar tampilan aplikasi.
+  try { history.replaceState({ idx: 0, page: state.page, tenantId: 0 }, ""); } catch (error) { /* abaikan */ }
+  const viewIndex = () => (history.state && Number.isInteger(history.state.idx) ? history.state.idx : 0);
+  const pushView = () => {
+    const current = history.state || {};
+    if (current.page === state.page && (current.tenantId || 0) === state.tenantId) return;
+    try { history.pushState({ idx: viewIndex() + 1, page: state.page, tenantId: state.tenantId }, ""); } catch (error) { /* abaikan */ }
+  };
+  const backButton = () => (viewIndex() > 0 && !(state.page === "browse" && state.tenantId)
+    ? `<button class="back-button" type="button" data-action="go-back">← Kembali</button>` : "");
   const heading = (eyebrow, title, description, action = "") => `
     <div class="page-heading">
-      <div><p class="eyebrow">${eyebrow}</p><h1>${title}</h1><p>${description}</p></div>
+      <div>${backButton()}<p class="eyebrow">${eyebrow}</p><h1>${title}</h1><p>${description}</p></div>
       ${action}
     </div>`;
   const emptyState = (icon, title, text) => `<div class="empty-state"><span>${icon}</span><h3>${escapeHtml(title)}</h3><p>${escapeHtml(text)}</p></div>`;
@@ -199,31 +207,10 @@
         : `<div class="side-note"><p>Panel pengelola</p><small>Kelola akun penjual dan pantau seluruh pesanan kantin.</small></div>`;
     container.innerHTML = `<p class="sidebar-label">${label}</p><div class="side-links">${links}</div>${note}`;
   };
-  // Riwayat tampilan: tombol "Kembali" di halaman, serta tombol back browser/HP, memakai daftar ini.
-  const snapshotView = () => ({ page: state.page, tenantId: state.tenantId, category: state.category, search: state.search, orderFilter: state.orderFilter, sellerFilter: state.sellerFilter });
-  const commitView = () => {
-    const view = snapshotView();
-    if (JSON.stringify(view) === JSON.stringify(state.views[state.viewIndex])) return;
-    state.views = state.views.slice(0, state.viewIndex + 1);
-    state.views.push(view);
-    state.viewIndex = state.views.length - 1;
-    window.history.pushState({ kantinskuy: state.viewIndex }, "");
-  };
-  window.addEventListener("popstate", (event) => {
-    const index = event.state && Number.isInteger(event.state.kantinskuy) ? event.state.kantinskuy : 0;
-    const view = state.views[index];
-    if (!view) return;
-    closeModal();
-    state.viewIndex = index;
-    Object.assign(state, view);
-    state.adminSearch = "";
-    render();
-    void loadPage(state.page);
-  });
   const navigate = (page) => {
     state.page = page;
     state.adminSearch = "";
-    commitView();
+    pushView();
     render();
     void loadPage(page);
     appContent.focus({ preventScroll: true });
@@ -298,16 +285,16 @@
   const menuGrid = (menus) => menus.length
     ? `<div class="product-grid">${menus.map(productCard).join("")}</div>`
     : emptyState("🔎", "Menu belum ditemukan", "Coba kata kunci atau kategori yang berbeda.");
-  const shopAvatar = (tenant, size = "") => `<span class="store-avatar ${size} ${tenant && tenant.photo_url ? "has-photo" : ""}">${tenant && tenant.photo_url ? `<img src="${escapeHtml(tenant.photo_url)}" alt="">` : "🍲"}</span>`;
+  const storeAvatar = (tenant, size = "") => `<span class="store-avatar ${size} ${tenant.photo_url ? "has-photo" : ""}">${tenant.photo_url ? `<img src="${escapeHtml(tenant.photo_url)}" alt="" loading="lazy">` : "🍲"}</span>`;
   const tenantHeader = (tenant) => `<section class="kios-header">
     <button class="text-button" type="button" data-tenant-filter="0">← Semua kios</button>
-    <div class="kios-title">${shopAvatar(tenant, "medium")}<div><h2>${escapeHtml(tenant.name)}</h2><small>${escapeHtml(tenant.location || "")}</small></div></div>
+    <div class="kios-id">${storeAvatar(tenant, "lg")}<div class="kios-title"><h2>${escapeHtml(tenant.name)}</h2><small>${escapeHtml(tenant.location || "")}</small></div></div>
     <span class="store-open ${tenant.is_open ? "" : "closed"}">${tenant.is_open ? "BUKA" : "TUTUP"}</span>
     <div class="pill-row"><span>Ambil mandiri</span><span>Siap ± ${tenant.prep_minutes} menit</span><span>Bayar di kantin</span></div>
   </section>`;
   const storesMarkup = () => state.tenants.length ? `<div class="store-list">${state.tenants.map((tenant) => `
     <article class="store-card" data-store="${tenant.id}" role="button" tabindex="0">
-      ${shopAvatar(tenant)}
+      ${storeAvatar(tenant)}
       <div class="store-copy"><strong>${escapeHtml(tenant.name)}</strong><small>${escapeHtml(tenant.location || "Lokasi belum diatur")} · ${tenant.available_count} menu tersedia · siap ± ${tenant.prep_minutes} menit</small></div>
       <span class="store-open ${tenant.is_open ? "" : "closed"}">${tenant.is_open ? "BUKA" : "TUTUP"}</span>
     </article>`).join("")}</div>` : emptyState("🏪", "Belum ada kios", "Kios mitra akan tampil di sini.");
@@ -458,7 +445,7 @@
     const pending = state.orders.filter((order) => order.status === "Menunggu Konfirmasi").length;
     const current = state.orders.filter(isActiveOrder).slice(0, 3);
     return `${heading("DASHBOARD PENJUAL", `Selamat datang, ${escapeHtml(firstName)} 👋`, "Ringkasan kiosmu hari ini.", `<button class="heading-action" type="button" data-page="seller-menu">Kelola menu</button>`)}
-      <section class="seller-banner"><div class="banner-shop">${shopAvatar(tenant, "medium")}<div><h2>${escapeHtml(tenant ? tenant.name : dashboardContext.seller_name)}</h2><p>${escapeHtml((tenant && tenant.location) || dashboardContext.seller_location || "Lokasi kios belum diatur")}</p></div></div>
+      <section class="seller-banner"><div class="banner-id">${tenant ? storeAvatar(tenant, "lg") : ""}<div><h2>${escapeHtml(tenant ? tenant.name : dashboardContext.seller_name)}</h2><p>${escapeHtml((tenant && tenant.location) || dashboardContext.seller_location || "Lokasi kios belum diatur")}</p></div></div>
         <button class="seller-status" type="button" data-action="toggle-seller" ${tenant ? "" : "disabled"}><span class="toggle ${tenant && tenant.is_open ? "on" : ""}"></span>${tenant && tenant.is_open ? "Kios sedang buka" : "Kios sedang tutup"}</button></section>
       <div class="stats-grid"><article class="stat-card"><small>Pesanan hari ini</small><strong>${today.length}</strong><span class="stat-trend">${today.filter(isActiveOrder).length} masih berjalan</span></article>
         <article class="stat-card"><small>Perlu dikonfirmasi</small><strong>${pending}</strong><span class="stat-trend">Pesanan baru</span></article>
@@ -480,19 +467,16 @@
     <section class="list-panel">${state.sellerMenus.map((menu) => `<article class="menu-row"><span class="menu-thumb ${menu.photo_url ? "has-photo" : ""}">${menu.photo_url ? `<img src="${escapeHtml(menu.photo_url)}" alt="">` : (CATEGORY_ICONS[menu.category] || "🍽️")}</span><span><strong>${escapeHtml(menu.name)}</strong><small>${escapeHtml(menu.category || "")}${menu.description ? ` · ${escapeHtml(menu.description)}` : ""}</small></span><span class="product-price">${money(Number(menu.price))}</span><span class="availability"><button class="toggle ${menu.is_available ? "on" : ""}" type="button" data-menu-toggle="${menu.id}" aria-label="Ubah ketersediaan"></button>${menu.is_available ? "Tersedia" : "Habis"}</span><span class="row-actions"><button type="button" data-menu-edit="${menu.id}">Ubah</button><button type="button" class="danger" data-menu-delete="${menu.id}">Hapus</button></span></article>`).join("") || emptyState("🍽️", "Belum ada menu", "Tambahkan menu pertama kiosmu.")}</section>`;
   const sellerAccountPage = () => {
     const tenant = state.tenant;
-    const info = [["Nama kios", tenant ? tenant.name : dashboardContext.seller_name], ["Lokasi", (tenant && tenant.location) || dashboardContext.seller_location || "-"], ["Pemilik", accountName], ["Email login", dashboardContext.email || "-"]];
-    return `${heading("AKUN KIOS", "Pengaturan akun", "Atur foto kios dan QRIS pembayaran. Pelanggan melihatnya saat memilih kios dan membayar.")}
-      <section class="list-panel settings-panel"><h3 style="margin:0 0 6px">Foto kios</h3><p style="margin:0 0 12px;color:var(--muted);font-size:11px">Foto profil bulat yang tampil di daftar kios pelanggan.</p>
-        <div class="shop-photo-row">${shopAvatar(tenant, "large")}
-          <div class="settings-grid"><div class="form-field"><label for="shop-photo-file">Pilih foto (JPG/PNG)</label><input id="shop-photo-file" type="file" accept="image/png,image/jpeg,image/webp"></div>
-          ${tenant && tenant.photo_url ? `<button class="text-button danger" type="button" data-action="remove-shop-photo">Hapus foto</button>` : ""}</div></div></section>
+    return `${heading("PENGATURAN", "Pengaturan akun", "Atur foto kios dan QRIS pembayaran. Estimasi waktu siap dan kapasitas slot ada di menu Jadwal pickup.")}
+      <section class="list-panel settings-panel"><h3 style="margin:0 0 10px">Informasi akun</h3>
+        <dl class="account-info"><dt>Nama akun</dt><dd>${escapeHtml(dashboardContext.full_name || "")}</dd><dt>Nama kios</dt><dd>${escapeHtml(tenant ? tenant.name : dashboardContext.seller_name || "")}</dd><dt>Lokasi</dt><dd>${escapeHtml((tenant && tenant.location) || dashboardContext.seller_location || "Belum diatur")}</dd></dl></section>
+      <section class="list-panel settings-panel"><h3 style="margin:0 0 6px">Foto kios</h3><p style="margin:0 0 12px;color:var(--muted);font-size:11px">Tampil sebagai foto profil kiosmu di daftar kios pelanggan. Pakai foto atau logo yang jelas.</p>
+        <div class="photo-current">${tenant ? storeAvatar(tenant, "lg") : ""}<div class="form-field" style="flex:1;margin:0"><label for="tenant-photo-file">Foto kios (JPG/PNG)</label><input id="tenant-photo-file" type="file" accept="image/png,image/jpeg,image/webp"></div></div>
+        ${tenant && tenant.photo_url ? `<button class="text-button danger" type="button" data-action="remove-tenant-photo">Hapus foto</button>` : ""}</section>
       <section class="list-panel settings-panel"><h3 style="margin:0 0 6px">QRIS kios</h3><p style="margin:0 0 12px;color:var(--muted);font-size:11px">Unggah gambar kode QRIS milik kiosmu. Pelanggan yang memilih bayar QRIS akan melihat kode ini.</p>
         ${tenant && tenant.has_qris ? `<div class="qris-box"><img src="/api/tenants/${tenant.id}/qris?ts=${Date.now()}" alt="QRIS kios"></div>` : `<p class="order-note">Belum ada QRIS. Pelanggan hanya bisa bayar tunai.</p>`}
         <div class="settings-grid"><div class="form-field"><label for="qris-file">Gambar QRIS (PNG/JPG)</label><input id="qris-file" type="file" accept="image/png,image/jpeg,image/webp"></div>
-        ${tenant && tenant.has_qris ? `<button class="text-button danger" type="button" data-action="remove-qris">Hapus QRIS</button>` : ""}</div></section>
-      <section class="list-panel settings-panel"><h3 style="margin:0 0 6px">Informasi kios</h3>
-        ${info.map(([label, value]) => `<div class="profile-row"><span><strong>${label}</strong><small>${escapeHtml(value)}</small></span></div>`).join("")}
-        <p style="margin:10px 0 0;color:var(--muted);font-size:10px">Nama dan lokasi kios diubah oleh admin.</p></section>`;
+        ${tenant && tenant.has_qris ? `<button class="text-button danger" type="button" data-action="remove-qris">Hapus QRIS</button>` : ""}</div></section>`;
   };
   const sellerSlotsPage = () => {
     const tenant = state.tenant;
@@ -559,8 +543,7 @@
       return;
     }
     const page = pages[role][state.page] || Object.values(pages[role])[0];
-    const back = state.viewIndex > 0 ? `<button class="back-button" type="button" data-action="back">← Kembali</button>` : "";
-    appContent.innerHTML = back + page();
+    appContent.innerHTML = page();
   };
   const isEditing = () => {
     const active = document.activeElement;
@@ -730,6 +713,19 @@
     return true;
   }, "seller-theme");
 
+  window.addEventListener("popstate", (event) => {
+    const view = event.state;
+    if (!view || !view.page) return;
+    state.page = view.page;
+    state.tenantId = view.tenantId || 0;
+    state.category = "Semua";
+    state.search = "";
+    state.adminSearch = "";
+    closeModal();
+    render();
+    void loadPage(view.page);
+    window.scrollTo({ top: 0 });
+  });
   document.addEventListener("click", (event) => {
     const store = event.target.closest("[data-store]");
     if (store && !event.target.closest("button")) {
@@ -750,7 +746,7 @@
       state.tenantId = Number(data.tenantFilter);
       state.category = "Semua";
       state.search = "";
-      commitView();
+      pushView();
       return render();
     }
     if (data.add) return addToCart(data.add);
@@ -800,8 +796,8 @@
       case "toggle-seller": return void run(target, () => apiRequest("/api/seller/tenant", { method: "PATCH", body: { is_open: !state.tenant.is_open } }), state.tenant && state.tenant.is_open ? "Kios sekarang tutup" : "Kios sekarang buka");
       case "add-seller": return addSellerModal();
       case "add-menu": return addMenuModal();
-      case "back": window.history.back(); return undefined;
-      case "remove-shop-photo": return void run(target, () => apiRequest("/api/seller/photo", { method: "DELETE" }), "Foto kios dihapus");
+      case "go-back": return void history.back();
+      case "remove-tenant-photo": return void run(target, () => apiRequest("/api/seller/photo", { method: "DELETE" }), "Foto kios dihapus");
       case "remove-qris": return void run(target, () => apiRequest("/api/seller/qris", { method: "DELETE" }), "QRIS dihapus");
       case "close-modal": return closeModal();
       case "read-notifications": return void run(target, () => apiRequest("/api/notifications/read", { method: "PATCH" }), "Semua notifikasi ditandai dibaca");
@@ -841,9 +837,9 @@
     } catch (error) { toast(error.message); }
   });
   document.addEventListener("change", async (event) => {
-    if (event.target.id !== "shop-photo-file" || !event.target.files.length) return;
+    if (event.target.id !== "tenant-photo-file" || !event.target.files.length) return;
     try {
-      const image = await imageToDataUrl(event.target.files[0], 480, "image/jpeg", 0.85, 300000);
+      const image = await imageToDataUrl(event.target.files[0], 400, "image/jpeg", 0.85, 300000);
       await apiRequest("/api/seller/photo", { method: "PUT", body: { image } });
       await refreshLive();
       toast("Foto kios disimpan");
@@ -863,7 +859,9 @@
     if (event.target.matches("[data-search]")) {
       const cursor = event.target.selectionStart;
       state.search = event.target.value;
-      if (state.page !== "browse") { state.tenantId = 0; state.page = "browse"; commitView(); }
+      if (state.page !== "browse") state.tenantId = 0;
+      state.page = "browse";
+      pushView();
       render();
       restoreFocus("[data-search]", cursor);
     } else if (event.target.matches("[data-admin-search]")) {
@@ -881,13 +879,5 @@
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => { navigator.serviceWorker.register("/sw.js").catch(() => {}); });
   }
-  const accountChip = document.querySelector(".account-button");
-  if (accountChip && role === "seller") {
-    accountChip.classList.add("clickable");
-    accountChip.title = "Pengaturan akun";
-    accountChip.addEventListener("click", () => navigate("seller-account"));
-  }
-  state.views = [snapshotView()];
-  window.history.replaceState({ kantinskuy: 0 }, "");
   void initialize();
 })();

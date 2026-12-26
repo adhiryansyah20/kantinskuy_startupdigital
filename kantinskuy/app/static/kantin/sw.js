@@ -1,11 +1,11 @@
 // Service worker minimal agar KantinSkuy dapat dipasang ke layar utama (PWA).
 // Hanya aset statis yang di-cache; halaman dan API selalu diambil dari jaringan
 // supaya status pesanan tidak pernah usang.
-const CACHE = "kantinskuy-static-v4";
+const CACHE = "kantinskuy-static-v3";
 const STATIC_ASSETS = [
-  "/static/kantin/app.css?v=4",
-  "/static/kantin/auth.css?v=4",
-  "/static/kantin/app.js?v=4",
+  "/static/kantin/app.css?v=3",
+  "/static/kantin/auth.css?v=3",
+  "/static/kantin/app.js?v=3",
   "/static/kantin/icon-192.png",
 ];
 

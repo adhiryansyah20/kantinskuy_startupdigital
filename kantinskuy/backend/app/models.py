@@ -73,9 +73,8 @@ class Tenant(Base):
     prep_minutes: Mapped[int] = mapped_column(nullable=False, default=10)
     slot_capacity: Mapped[int] = mapped_column(nullable=False, default=10)
     qris_image: Mapped[str | None] = mapped_column(Text)  # data URL gambar QRIS milik kios
-    # Foto profil kios: photo = token versi (cache-busting URL), photo_data = data URL gambar.
-    # photo_data deferred agar daftar kios tidak ikut memuat gambar.
-    photo: Mapped[str | None] = mapped_column(String(255))
+    # Foto profil kios: photo = token versi (cache-busting URL), photo_data = data URL (deferred).
+    photo: Mapped[str | None] = mapped_column(String(32))
     photo_data: Mapped[str | None] = mapped_column(Text, deferred=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(

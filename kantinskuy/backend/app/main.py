@@ -651,10 +651,6 @@ def active_tenant_filter():
     return sa.and_(User.is_active.is_(True), User.role == Role.PENJUAL.value)
 
 
-def tenant_photo_url(tenant: Tenant) -> str | None:
-    return f"/api/tenants/{tenant.id}/photo?v={tenant.photo}" if tenant.photo else None
-
-
 @app.get("/api/tenants", tags=["menu"])
 def list_tenants(db: Annotated[Session, Depends(get_db)]):
     tenants = db.scalars(
@@ -1098,6 +1094,10 @@ def mark_notifications_read(
 # ---------------------------------------------------------------- penjual (FR04, FR06)
 
 
+def tenant_photo_url(tenant: Tenant) -> str | None:
+    return f"/api/tenants/{tenant.id}/photo?v={tenant.photo}" if tenant.photo else None
+
+
 def tenant_payload(tenant: Tenant) -> dict:
     return {
         "id": tenant.id,
@@ -1153,32 +1153,9 @@ def tenant_qris(tenant_id: int, db: Annotated[Session, Depends(get_db)]):
     )
 
 
-@app.put("/api/seller/qris", tags=["seller"], dependencies=[Depends(csrf_protect)])
-def upload_seller_qris(
-    payload: QrisUpload,
-    db: Annotated[Session, Depends(get_db)],
-    tenant: Annotated[Tenant, Depends(require_seller)],
-):
-    tenant.qris_image = payload.image
-    db.commit()
-    db.refresh(tenant)
-    return tenant_payload(tenant)
-
-
-@app.delete("/api/seller/qris", tags=["seller"], dependencies=[Depends(csrf_protect)])
-def delete_seller_qris(
-    db: Annotated[Session, Depends(get_db)],
-    tenant: Annotated[Tenant, Depends(require_seller)],
-):
-    tenant.qris_image = None
-    db.commit()
-    db.refresh(tenant)
-    return tenant_payload(tenant)
-
-
 @app.get("/api/tenants/{tenant_id}/photo", tags=["menu"])
 def tenant_photo(tenant_id: int, db: Annotated[Session, Depends(get_db)]):
-    """Foto profil kios (publik). Gambar disimpan di database, bukan di folder upload."""
+    """Foto profil kios (publik)."""
     tenant = db.get(Tenant, tenant_id)
     if tenant is None or not tenant.photo or not tenant.photo_data:
         raise HTTPException(status_code=404, detail="Foto kios belum tersedia.")
@@ -1211,6 +1188,29 @@ def delete_seller_photo(
 ):
     tenant.photo_data = None
     tenant.photo = None
+    db.commit()
+    db.refresh(tenant)
+    return tenant_payload(tenant)
+
+
+@app.put("/api/seller/qris", tags=["seller"], dependencies=[Depends(csrf_protect)])
+def upload_seller_qris(
+    payload: QrisUpload,
+    db: Annotated[Session, Depends(get_db)],
+    tenant: Annotated[Tenant, Depends(require_seller)],
+):
+    tenant.qris_image = payload.image
+    db.commit()
+    db.refresh(tenant)
+    return tenant_payload(tenant)
+
+
+@app.delete("/api/seller/qris", tags=["seller"], dependencies=[Depends(csrf_protect)])
+def delete_seller_qris(
+    db: Annotated[Session, Depends(get_db)],
+    tenant: Annotated[Tenant, Depends(require_seller)],
+):
+    tenant.qris_image = None
     db.commit()
     db.refresh(tenant)
     return tenant_payload(tenant)
