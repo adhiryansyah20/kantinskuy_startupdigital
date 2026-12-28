@@ -1,0 +1,8 @@
+
+# Python cache dan database lokal
+__pycache__/
+*.py[cod]
+.pytest_cache/
+db.sqlite3
+
+.env
