@@ -72,6 +72,9 @@ class ProductionConfig(Config):
     SESSION_COOKIE_SECURE = True
     REMEMBER_COOKIE_SECURE = True
 
+    if not os.getenv("SECRET_KEY"):
+        raise RuntimeError("SECRET_KEY wajib diatur di production")
+
 
 config_by_name = {
     "development": DevelopmentConfig,
