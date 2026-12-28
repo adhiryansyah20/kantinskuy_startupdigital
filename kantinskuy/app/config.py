@@ -22,10 +22,10 @@ class Config:
     SECRET_KEY = os.getenv("SECRET_KEY", "dev-only-change-me")
 
     # SQLite is the local application database; MySQL settings are intentionally unused.
-    SQLALCHEMY_DATABASE_URI = URL.create(
-        "sqlite",
-        database=str(BASE_DIR / "db.sqlite3"),
-    )
+   SQLALCHEMY_DATABASE_URI = DATABASE_URL or URL.create(
+    "sqlite",
+    database=str(BASE_DIR / "db.sqlite3"),
+)
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     SQLALCHEMY_ENGINE_OPTIONS = {}
 
